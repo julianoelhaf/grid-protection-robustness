@@ -4,6 +4,7 @@ out like PROTECT-90: window extraction (incl. an experiment sweep) and grouped-C
 training for both tasks, logged to a temporary MLflow store.
 """
 
+import os
 import subprocess
 import sys
 
@@ -153,4 +154,7 @@ def test_single_fold_run_matches_full_cv(dataset):
     assert single["params.folds"] == "2"
     assert "metrics.fold1_mae" not in single.index
     assert single["metrics.fold2_mae"] == pytest.approx(full["metrics.fold2_mae"], rel=1e-9)
-    assert single["tags.mlflow.runName"].endswith("_fold2")
+    suffix = "_fold2"
+    if job_id := os.environ.get("SLURM_JOB_ID"):
+        suffix += f"_{job_id}"
+    assert single["tags.mlflow.runName"].endswith(suffix)
