@@ -1,0 +1,4 @@
+# @package _global_
+# Missing current: all current channels zeroed.
+data_sparsity:
+  current_loss: true

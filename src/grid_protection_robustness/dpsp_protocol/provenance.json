@@ -1,0 +1,19 @@
+{
+  "source_tree_sha256": "3c0830a41b6dc4e3b41a9a9e178ebf33c85517caba0006ca86f0d520595bca99",
+  "upstream_revision": "795c3591830401a5a5b0bd9aaf30f6647624fb74",
+  "environment_freeze_sha256": "fbae9215b395b178f08ccf472421a6d0fd164cecca4484796b4fe50f61950ab5",
+  "original_environment_available": false,
+  "input": {
+    "release": "10.5281/zenodo.21109169",
+    "labels_sha256": "c1f35ae428894fea893514986d0e55685b66e96bec2d15299f1c7ba3ec93a402",
+    "ordered_source_sha256_ledger": "5c285db189e159e7eb49b62b3606be7770448098d5ecb929863187c4ae20acde"
+  },
+  "waveform_hashes_matched_to_eusipco_public_input_ledger": 9022,
+  "recovery_task_ids": [
+    280,
+    281,
+    283,
+    284
+  ],
+  "live_cache_pairs": 28
+}

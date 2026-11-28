@@ -1,0 +1,6 @@
+# @package _global_
+# Temporal communication loss: one contiguous block (5-40 ms) zeroed across all channels.
+hydra:
+  sweeper:
+    params:
+      data_sparsity.zeroing_duration_s: 0.005,0.01,0.015,0.02,0.03,0.04

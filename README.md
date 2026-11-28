@@ -4,7 +4,10 @@ How well can a model detect a fault and identify the faulted line when grid meas
 
 **EUSIPCO v2.0.0** extends the corrected EUSIPCO 2025 study from three-phase faults to all four fault families in PROTECT-90. It evaluates **9,022 simulated episodes**, **260 cases**, and **1,300 fits** across five fixed episode-level folds. [Paper (arXiv v2)](https://arxiv.org/abs/2505.15560v2) · [Dataset](https://zenodo.org/records/21109169) · [Protocol](benchmarks/eusipco/protocol.md)
 
-DPSP Global 2026 is planned as a separately versioned benchmark. [DPSP release status](benchmarks/dpsp/README.md)
+| Study | Reproduction guide |
+| --- | --- |
+| EUSIPCO 2025 and the all-fault v2.0.0 extension | [EUSIPCO guide](benchmarks/eusipco/README.md) |
+| DPSP Global 2026 and the PROTECT-90 rerun | [DPSP guide](benchmarks/dpsp/README.md) |
 
 ## Results
 

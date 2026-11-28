@@ -1,8 +1,12 @@
 import argparse
+import sys
 from pathlib import Path
 
 
 def main():
+    if sys.argv[1:2] == ["dpsp"]:
+        from .dpsp import main as dpsp_main
+        return dpsp_main(sys.argv[2:])
     parser = argparse.ArgumentParser(prog="grid-protection-robustness")
     parser.add_argument("study", choices=("eusipco", "dpsp"))
     sub = parser.add_subparsers(dest="command", required=True)
@@ -27,8 +31,6 @@ def main():
     for command in (smoke, prepare):
         command.add_argument("--data", type=Path, required=True)
     args = parser.parse_args()
-    if args.study == "dpsp":
-        parser.error("DPSP is pending provenance and redistribution clearance.")
     if getattr(args, "jobs", 1) < 1:
         parser.error("--jobs must be positive")
 

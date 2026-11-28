@@ -1,0 +1,6 @@
+# Sliding windows around fault inception (paper Sec. "Preprocessing").
+window_length: 0.05          # w = 50 ms -> 320 samples at 6.4 kHz
+step_length_seconds: 0.005   # 5 ms stride
+period_of_interest: 0.080    # episodes cropped to +-80 ms around fault inception
+# Windows go to <dataset_directory>/<windows_local_dir>/<sparsity tag>/
+windows_local_dir: windows

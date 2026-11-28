@@ -1,0 +1,4 @@
+# @package _global_
+# Missing voltage: all voltage channels zeroed.
+data_sparsity:
+  voltage_loss: true

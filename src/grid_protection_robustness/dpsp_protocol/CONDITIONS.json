@@ -1,0 +1,264 @@
+[
+  {
+    "id": 0,
+    "name": "baseline",
+    "tag": "baseline",
+    "overrides": [],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 1,
+    "name": "voltage_loss_all",
+    "tag": "vloss-m2",
+    "overrides": [
+      "+experiment=voltage_loss"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 2,
+    "name": "current_loss_all",
+    "tag": "closs-m2",
+    "overrides": [
+      "+experiment=current_loss"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 3,
+    "name": "downsampling_2",
+    "tag": "ds2",
+    "overrides": [
+      "data_sparsity.downsampling_factor=2"
+    ],
+    "downsampling_factor": 2
+  },
+  {
+    "id": 4,
+    "name": "downsampling_4",
+    "tag": "ds4",
+    "overrides": [
+      "data_sparsity.downsampling_factor=4"
+    ],
+    "downsampling_factor": 4
+  },
+  {
+    "id": 5,
+    "name": "downsampling_8",
+    "tag": "ds8",
+    "overrides": [
+      "data_sparsity.downsampling_factor=8"
+    ],
+    "downsampling_factor": 8
+  },
+  {
+    "id": 6,
+    "name": "downsampling_16",
+    "tag": "ds16",
+    "overrides": [
+      "data_sparsity.downsampling_factor=16"
+    ],
+    "downsampling_factor": 16
+  },
+  {
+    "id": 7,
+    "name": "downsampling_32",
+    "tag": "ds32",
+    "overrides": [
+      "data_sparsity.downsampling_factor=32"
+    ],
+    "downsampling_factor": 32
+  },
+  {
+    "id": 8,
+    "name": "downsampling_64",
+    "tag": "ds64",
+    "overrides": [
+      "data_sparsity.downsampling_factor=64"
+    ],
+    "downsampling_factor": 64
+  },
+  {
+    "id": 9,
+    "name": "relay_failure_1",
+    "tag": "relay1",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[1]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 10,
+    "name": "relay_failure_2",
+    "tag": "relay2",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[2]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 11,
+    "name": "relay_failure_3",
+    "tag": "relay3",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[3]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 12,
+    "name": "relay_failure_4",
+    "tag": "relay4",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[4]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 13,
+    "name": "relay_failure_5",
+    "tag": "relay5",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[5]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 14,
+    "name": "relay_failure_6",
+    "tag": "relay6",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[6]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 15,
+    "name": "relay_failure_7",
+    "tag": "relay7",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[7]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 16,
+    "name": "relay_failure_8",
+    "tag": "relay8",
+    "overrides": [
+      "data_sparsity.relay_failure_ids=[8]"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 17,
+    "name": "bus_failure_1",
+    "tag": "bus1",
+    "overrides": [
+      "data_sparsity.bus_failure_id=1"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 18,
+    "name": "bus_failure_2",
+    "tag": "bus2",
+    "overrides": [
+      "data_sparsity.bus_failure_id=2"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 19,
+    "name": "bus_failure_3",
+    "tag": "bus3",
+    "overrides": [
+      "data_sparsity.bus_failure_id=3"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 20,
+    "name": "phase_failure_A",
+    "tag": "phaseA-vloss-closs",
+    "overrides": [
+      "+experiment=phase_failure",
+      "data_sparsity.phase_failure_id=A"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 21,
+    "name": "phase_failure_B",
+    "tag": "phaseB-vloss-closs",
+    "overrides": [
+      "+experiment=phase_failure",
+      "data_sparsity.phase_failure_id=B"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 22,
+    "name": "phase_failure_C",
+    "tag": "phaseC-vloss-closs",
+    "overrides": [
+      "+experiment=phase_failure",
+      "data_sparsity.phase_failure_id=C"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 23,
+    "name": "temporal_loss_0.005",
+    "tag": "zero5ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.005"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 24,
+    "name": "temporal_loss_0.01",
+    "tag": "zero10ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.01"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 25,
+    "name": "temporal_loss_0.015",
+    "tag": "zero15ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.015"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 26,
+    "name": "temporal_loss_0.02",
+    "tag": "zero20ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.02"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 27,
+    "name": "temporal_loss_0.03",
+    "tag": "zero30ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.03"
+    ],
+    "downsampling_factor": 1
+  },
+  {
+    "id": 28,
+    "name": "temporal_loss_0.04",
+    "tag": "zero40ms",
+    "overrides": [
+      "data_sparsity.zeroing_duration_s=0.04"
+    ],
+    "downsampling_factor": 1
+  }
+]

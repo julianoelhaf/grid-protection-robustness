@@ -1,0 +1,20 @@
+--- upstream/run_model.py
++++ production/run_model.py
+@@ -37,6 +37,7 @@
+ from sklearn.pipeline import Pipeline
+ from sklearn.preprocessing import StandardScaler
+ from tabulate import tabulate
++from evidence_recorder import save_fold_evidence
+ 
+ from fcl_robustness.config import MainConfig
+ from fcl_robustness.constants import FAULT_CLASSES, FAULT_TARGET_TASK_TYPE
+@@ -280,6 +281,9 @@
+                     metrics = evaluate_regression_model(model_fold, X_test, y_test)
+ 
+                 fold_metrics.append(dict(zip(metric_names, metrics)))
++                if os.environ.get("EVIDENCE_DIR"):
++                    save_fold_evidence(i + 1, model_fold, X_test, y_test, sample_ids,
++                                       train_idx, test_idx, labels, fold_metrics[-1], config)
+                 for metric, value in fold_metrics[-1].items():
+                     mlflow.log_metric(f"fold{i + 1}_{metric}", float(value))
+                 fold_pipelines.append(Pipeline([("scaler", scaler), ("model", model_fold)]))

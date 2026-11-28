@@ -1,0 +1,7 @@
+# PROTECT-90 (https://doi.org/10.5281/zenodo.18418329), extracted so that
+#   <dataset_directory>/hv_double_line_90kv_labels.csv
+#   <dataset_directory>/hv_double_line_90kv_preprocessed_data/{sample_id}_sample_hv_double_line_90kv.pkl
+dataset_directory: data/protect90
+preprocessed_data_directory: ${dataset.dataset_directory}/${dataset.topology}_preprocessed_data
+topology: hv_double_line_90kv
+sampling_frequency: 6400  # Hz

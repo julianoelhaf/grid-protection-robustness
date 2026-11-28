@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.csv -text
 environment.txt -text
+src/grid_protection_robustness/dpsp_protocol/OBSERVER.patch -text -diff

@@ -1,0 +1,28 @@
+# Main Hydra configuration. Every entry point (window extraction and training)
+# composes this file, so both resolve the same window files for a scenario.
+defaults:
+  - _self_
+  - dataset: default
+  - window_extraction: default
+  - data_sparsity: default
+  - model: default
+  - training: default
+  - task: fl
+
+# Number of episodes loaded per batch during window extraction.
+batch_size: 500
+
+# Use all episodes, or only the first `n_samples` (handy for smoke tests).
+full_dataset: true
+n_samples: 9022
+
+mlflow:
+  # MLflow backend: SQLite file (artifacts go to ./mlruns) or an MLflow server URI.
+  tracking_uri: sqlite:///mlflow.db
+  experiment_name: dpsp2026-fcl-robustness
+
+hydra:
+  job:
+    # Keep the working directory so relative paths (data/, mlruns/, models/) resolve
+    # against the repository root.
+    chdir: false

@@ -1,0 +1,6 @@
+# @package _global_
+# Relay communication failure: one protective relay (1-8) at a time.
+hydra:
+  sweeper:
+    params:
+      data_sparsity.relay_failure_ids: "[1],[2],[3],[4],[5],[6],[7],[8]"

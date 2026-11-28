@@ -4,17 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grid-protection-robustness"
-version = "2.0.0"
+version = "2.1.0.dev0"
 description = "Reproducible robustness benchmarks for power system protection"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "benchmarks/dpsp/LICENSE"]
 authors = [{name = "Julian Oelhaf"}]
 dependencies = [
     "hydra-core", "joblib", "matplotlib", "mlflow", "natsort", "numpy",
     "omegaconf", "pandas", "PyYAML", "scikit-learn", "seaborn", "tqdm",
 ]
+
+[project.optional-dependencies]
+dpsp = ["tabulate"]
 
 [project.scripts]
 grid-protection-robustness = "grid_protection_robustness.cli:main"
@@ -23,8 +26,10 @@ grid-protection-robustness = "grid_protection_robustness.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-grid_protection_robustness = ["protocol/*.csv", "protocol/*.json"]
+grid_protection_robustness = ["protocol/*.csv", "protocol/*.json", "dpsp_protocol/*"]
 "sparse_fault_detect.config" = ["*.yaml", "*/*.yaml"]
+
+"fcl_robustness.hydra_config" = ["*.yaml", "*/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

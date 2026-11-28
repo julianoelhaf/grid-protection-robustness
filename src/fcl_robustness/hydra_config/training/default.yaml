@@ -1,0 +1,8 @@
+# Five-fold cross-validation grouped by episode (sample_id) to avoid temporal leakage.
+n_splits: 5
+random_state: 42
+fault_target: fault_location
+# 1-indexed folds to run, e.g. [3]; null runs all n_splits folds. Each fold trains a fresh copy
+# of the same seeded model on deterministic GroupKFold splits, so folds can run as separate
+# jobs (e.g. to fit cluster time limits) and give the same per-fold results.
+folds: null

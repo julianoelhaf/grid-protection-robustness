@@ -1,0 +1,19 @@
+# Set by the task config (task/fc.yaml -> mlp_classifier, task/fl.yaml -> mlp_regressor).
+model_name: mlp_regressor
+# Best-fold model (scaler + estimator) is saved here and logged to MLflow.
+models_out_path: models
+
+# MLP regressor hyperparameters (used for fault localization). The classifier uses
+# scikit-learn's MLPClassifier defaults, exactly as in the paper runs.
+hidden_layer_sizes: [511, 309]
+activation: relu
+solver: adam
+learning_rate_init: 0.000138
+max_iter: 2000
+early_stopping: true
+n_iter_no_change: 20
+validation_fraction: 0.1
+random_state: 42
+# Print the training loss (and validation score with early stopping) every epoch.
+# Logging only; it does not change training or results.
+verbose: true

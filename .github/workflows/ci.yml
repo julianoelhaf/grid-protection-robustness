@@ -20,4 +20,15 @@ jobs:
           expected="$(seq -s, 0 259)"
           actual="$(grid-protection-robustness eusipco remaining --run "$RUNNER_TEMP/empty-run" --array)"
           test "$actual" = "$expected"
-          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests"
+          python -m pytest --import-mode=importlib --ignore="$GITHUB_WORKSPACE/tests/dpsp" "$GITHUB_WORKSPACE/tests"
+
+      - name: Verify DPSP wheel with the archived dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/dpsp"
+          dpsp="$RUNNER_TEMP/dpsp/bin"
+          "$dpsp/python" -m pip download --find-links wheelhouse --require-hashes --only-binary=:all: -r benchmarks/dpsp/requirements.lock -d wheelhouse
+          "$dpsp/python" -m pip install --no-index --find-links wheelhouse --require-hashes -r benchmarks/dpsp/requirements.lock
+          "$dpsp/python" -m pip install --no-index --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$dpsp/grid-protection-robustness" dpsp --help
+          "$dpsp/python" -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/dpsp"

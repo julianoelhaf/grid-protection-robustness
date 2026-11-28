@@ -1,0 +1,6 @@
+# @package _global_
+# Fault classification: 11 classes (10 short-circuit types + no fault), macro F1.
+training:
+  fault_target: fault_class
+model:
+  model_name: mlp_classifier

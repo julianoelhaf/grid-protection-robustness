@@ -1,0 +1,19 @@
+# Baseline: no data degradation. Each scenario in config/experiment/ overrides
+# one of these fields. Sparsity is applied during window extraction, so every
+# scenario gets its own window files (see fcl_robustness.data_sparsity.sparsity_tag).
+
+# Substation (bus) communication failure: 0 = none, 1-3 = bus id.
+bus_failure_id: 0
+# Zero all current channels.
+current_loss: false
+# Keep every n-th sample (1 = original 6.4 kHz).
+downsampling_factor: 1
+# Single-phase loss: "None", "A", "B" or "C". Only zeroes the phase's voltage and/or
+# current channels selected by voltage_loss / current_loss.
+phase_failure_id: "None"
+# Protective relay failure: [0] = none, otherwise 1-indexed relay ids.
+relay_failure_ids: [0]
+# Zero all voltage channels.
+voltage_loss: false
+# Temporal communication loss: length (s) of a zeroed block across all channels.
+zeroing_duration_s: 0.0

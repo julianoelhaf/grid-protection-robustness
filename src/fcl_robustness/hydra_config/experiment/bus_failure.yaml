@@ -1,0 +1,6 @@
+# @package _global_
+# Substation communication failure: all relays of bus 1, 2 or 3.
+hydra:
+  sweeper:
+    params:
+      data_sparsity.bus_failure_id: 1,2,3

@@ -1,0 +1,11 @@
+# @package _global_
+# Phase measurement failure: voltage and current of one phase (A, B or C) at every relay.
+# voltage_loss/current_loss select which channels of that phase are dropped; with a phase
+# set, the global voltage/current masks are skipped.
+data_sparsity:
+  voltage_loss: true
+  current_loss: true
+hydra:
+  sweeper:
+    params:
+      data_sparsity.phase_failure_id: A,B,C

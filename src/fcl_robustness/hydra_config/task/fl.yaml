@@ -1,0 +1,6 @@
+# @package _global_
+# Fault localization: fault position in % of line length, MAE. Faulted windows only.
+training:
+  fault_target: fault_location
+model:
+  model_name: mlp_regressor

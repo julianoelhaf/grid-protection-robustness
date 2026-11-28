@@ -1,0 +1,62 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper (see preferred-citation)."
+title: "Robustness Evaluation of Machine Learning Models for Fault Classification and Localization in Power System Protection"
+type: software
+authors:
+  - family-names: "Oelhaf"
+    given-names: "Julian"
+    email: "julian.oelhaf@fau.de"
+    affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
+  - family-names: "Pashaei"
+    given-names: "Mehran"
+    affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
+license: MIT
+repository-code: "https://git5.cs.fau.de/juoelhaf/dpsp2026-fcl-robustness"
+keywords:
+  - power system protection
+  - fault classification
+  - fault localization
+  - robustness
+  - machine learning
+abstract: >-
+  Code for the DPSP Global 2026 study of how measurement degradation affects machine
+  learning models for fault classification and fault localization on the PROTECT-90
+  dataset: missing voltage or current channels, relay and substation communication
+  failures, single-phase measurement loss, temporal communication loss and reduced
+  sampling rates.
+preferred-citation:
+  type: conference-paper
+  title: "Robustness Evaluation of Machine Learning Models for Fault Classification and Localization in Power System Protection"
+  authors:
+    - family-names: "Oelhaf"
+      given-names: "Julian"
+      email: "julian.oelhaf@fau.de"
+    - family-names: "Pashaei"
+      given-names: "Mehran"
+    - family-names: "Kordowich"
+      given-names: "Georg"
+    - family-names: "Bergler"
+      given-names: "Christian"
+    - family-names: "Maier"
+      given-names: "Andreas"
+    - family-names: "Jäger"
+      given-names: "Johann"
+    - family-names: "Bayer"
+      given-names: "Siming"
+  collection-title: "20th IET International Conference on Developments in Power System Protection (DPSP Global 2026)"
+  conference:
+    name: "20th IET International Conference on Developments in Power System Protection (DPSP Global 2026)"
+  publisher:
+    name: "IET"
+  year: 2026
+  start: 188
+  end: 193
+  doi: "10.1049/icp.2026.1934"
+  url: "https://digital-library.theiet.org/doi/10.1049/icp.2026.1934"
+  identifiers:
+    - type: doi
+      value: "10.1049/icp.2026.1934"
+      description: "Published version (IET Conference Proceedings)"
+    - type: other
+      value: "arXiv:2512.15385"
+      description: "arXiv preprint"
