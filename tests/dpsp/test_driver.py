@@ -32,13 +32,18 @@ def test_stage_rejects_changed_waveform(tmp_path, monkeypatch):
     (tmp_path / "episode_folds.csv").write_text(
         "episode_id,waveform_sha256\n7," + hashlib.sha256(b"expected").hexdigest() + "\n",
     )
-    name = f"7_sample_{dpsp.WAVEFORMS}.pkl"
+    name = f"7_sample_hv_double_line_90kv.pkl"
     with zipfile.ZipFile(tmp_path / f"{dpsp.WAVEFORMS}.zip", "w") as archive:
         archive.writestr(name, b"changed")
     out = tmp_path / "out"
     with pytest.raises(ValueError, match="Waveform checksum mismatch"):
         dpsp.stage_data(tmp_path, out, False)
     assert not (out / dpsp.WAVEFORMS / name).exists()
+    with zipfile.ZipFile(tmp_path / f"{dpsp.WAVEFORMS}.zip", "w") as archive:
+        archive.writestr(f"nested/{name}", b"expected")
+    clean = tmp_path / "clean"
+    dpsp.stage_data(tmp_path, clean, False)
+    assert (clean / dpsp.WAVEFORMS / name).read_bytes() == b"expected"
 
 
 def test_installed_evidence_verifier_rejects_unpinned_fold_map(tmp_path):

@@ -19,7 +19,8 @@ from .waveforms import digest
 PROTOCOL = Path(__file__).with_name("dpsp_protocol")
 SUFFIX = "hv_double_line_90kv_0.05_0.005_9022.npz"
 LABELS = "hv_double_line_90kv_labels.csv"
-WAVEFORMS = "hv_double_line_90kv_preprocessed_data"
+TOPOLOGY = "hv_double_line_90kv"
+WAVEFORMS = f"{TOPOLOGY}_preprocessed_data"
 COUNTS = {"fc": 207506, "fl": 81198}
 
 
@@ -60,7 +61,7 @@ def stage_data(data, out, smoke):
         episodes = list(csv.DictReader(f))
     if smoke:
         episodes = episodes[:20]
-    expected = {f"{r['episode_id']}_sample_{WAVEFORMS}.pkl": r["waveform_sha256"] for r in episodes}
+    expected = {f"{r['episode_id']}_sample_{TOPOLOGY}.pkl": r["waveform_sha256"] for r in episodes}
     target = out / WAVEFORMS
     target.mkdir(parents=True)
     shutil.copyfile(data / LABELS, out / LABELS)
