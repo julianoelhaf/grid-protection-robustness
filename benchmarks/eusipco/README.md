@@ -2,7 +2,7 @@
 
 [Corrected paper (arXiv v2)](https://arxiv.org/abs/2505.15560v2) ·
 [Conference paper](https://doi.org/10.23919/EUSIPCO63237.2025.11226584) ·
-[Paper BibTeX](../../README.md#citation-and-licenses) ·
+[Paper BibTeX](CITATION.bib) ·
 [Protocol and full results](protocol.md)
 
 The corrected paper reports the original three-phase study. The v2.0.0

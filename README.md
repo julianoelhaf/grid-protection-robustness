@@ -1,51 +1,28 @@
 # Grid Protection Robustness
 
-How well can a model detect a fault and identify the faulted line when grid measurements go missing? This repository benchmarks random forests under reduced sampling rates and loss of current, voltage, phases, relays, buses, or time segments.
+**Two papers on what happens when power-system protection loses measurements.**
 
-**EUSIPCO v2.0.0** extends the corrected EUSIPCO 2025 study from three-phase faults to all four fault families in PROTECT-90. It evaluates **9,022 simulated episodes**, **260 cases**, and **1,300 fits** across five fixed episode-level folds. [Paper (arXiv v2)](https://arxiv.org/abs/2505.15560v2) · [Dataset](https://zenodo.org/records/21109169) · [Protocol](benchmarks/eusipco/protocol.md)
+Both benchmarks use [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169), a public dataset of 9,022 simulated episodes across four fault families. Each benchmark publishes its own experiment matrix, fixed episode folds, and held-out evidence. The later PROTECT-90 results are documented separately from the results in the papers.
 
-| Study | Reproduction guide |
-| --- | --- |
-| EUSIPCO 2025 and the all-fault v2.0.0 extension | [EUSIPCO guide](benchmarks/eusipco/README.md) |
-| DPSP Global 2026 and the PROTECT-90 rerun | [DPSP guide](benchmarks/dpsp/README.md) |
+| Study | What it evaluates | Start here |
+| --- | --- | --- |
+| **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. The all-fault extension covers 260 cases and 1,300 fits. | [Paper](https://arxiv.org/abs/2505.15560v2) · [BibTeX](benchmarks/eusipco/CITATION.bib) · [Reproduce](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) |
+| **DPSP Global 2026** | Neural networks for fault classification and fault localization. The PROTECT-90 rerun covers 29 conditions and 290 fits. | [Paper](https://arxiv.org/abs/2512.15385v2) · [BibTeX](benchmarks/dpsp/CITATION.bib) · [Reproduce](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) |
 
-## Results
+## What happens when current measurements are lost?
 
-| Measurements | Fault detection | Faulted-line identification |
-| --- | ---: | ---: |
-| Complete input | 0.9929 | 0.9960 |
-| Without current | 0.9947 | 0.3591 |
-| Without voltage | 0.9923 | 0.9963 |
-| Downsampled to 400 Hz | 0.9863 | 0.9828 |
-
-Macro F1 averaged across the five window lengths, with each condition refit on the same episode splits. Losing current had little effect on detection in this simulation and sharply reduced line identification. [Full results](benchmarks/eusipco/matrix_summary.csv) · [Fold scores](benchmarks/eusipco/all_fold_scores.csv)
+- **EUSIPCO:** Fault detection stayed near 0.99 macro F1, while faulted-line identification fell from **0.996 to 0.359**. These scores average the five window lengths.
+- **DPSP:** Classification fell from **0.990 to 0.964** macro F1, while mean localization error rose from **7.77% to 20.56%** of line length.
 
 ## Reproduce
 
-Use the locked Python 3.12 environment on Linux. Download the PROTECT-90 labels and waveform ZIP into one directory, then run a 20-episode smoke test covering all four fault families. [Setup, full Slurm run, and evidence verification](docs/reproduce.md)
+Choose a paper’s guide above for its locked Python environment, data setup, and commands to verify the evidence or train the models. After setup, a short run with real data exercises both tasks in the study you select.
 
 ```bash
-grid-protection-robustness eusipco smoke --data /path/to/protect90 --run ./runs/smoke
+grid-protection-robustness eusipco smoke --data "$DATA" --run runs/eusipco-smoke
+grid-protection-robustness dpsp smoke --data "$DATA" --run runs/dpsp-smoke
 ```
 
 ## Citation and licenses
 
-Cite the EUSIPCO conference paper. Use the corrected arXiv v2 for the experimental details. [Paper (arXiv v2)](https://arxiv.org/abs/2505.15560v2) · [Citation metadata](CITATION.cff)
-
-```bibtex
-@inproceedings{oelhaf2025sparsity,
-  author    = {Oelhaf, Julian and Kordowich, Georg and Kim, Changhun and
-               P{\'e}rez-Toro, Paula Andrea and Maier, Andreas and
-               J{\"a}ger, Johann and Bayer, Siming},
-  title     = {Impact of Data Sparsity on Machine Learning for Fault Detection
-               in Power System Protection},
-  booktitle = {2025 33rd European Signal Processing Conference (EUSIPCO)},
-  year      = {2025},
-  pages     = {1997--2001},
-  doi       = {10.23919/EUSIPCO63237.2025.11226584}
-}
-```
-
-Also cite [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169) when using the benchmark data. The software uses the [MIT License](LICENSE).
-
-PROTECT-90 © 2026 Georg Kordowich, Julian Oelhaf, Christian Bergler, Andreas Maier, Siming Bayer, and Johann Jäger. The benchmark selects episode metadata, adds fold assignments and waveform checksums, and derives window-level labels and row maps. The underlying dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Use the BibTeX beside the relevant paper above and cite [PROTECT-90](https://doi.org/10.5281/zenodo.21109169) when using the benchmark data. The software is MIT licensed. Retain the [project license](LICENSE) and the [DPSP software notice](benchmarks/dpsp/LICENSE). PROTECT-90 is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [dataset attribution](PROTECT-90-ATTRIBUTION.md) for creator credit and how the benchmarks use episode metadata.
