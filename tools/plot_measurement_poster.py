@@ -19,14 +19,17 @@ GAP_MS = 20
 
 
 def example(data, repo, episode_id):
-    from grid_protection_robustness.run_matrix import masked, parameters
-    from grid_protection_robustness.waveforms import read_episode
+    from grid_protection_robustness.run_matrix import LABEL_FILE, PROTOCOL, masked, parameters
+    from grid_protection_robustness.waveforms import digest, read_episode
     from sparse_fault_detect.data.create_windows import extract_windows_from_dataframe
     import pandas as pd
 
     with (repo / 'src/grid_protection_robustness/protocol/episode_folds.csv').open(newline='') as handle:
         record = next(row for row in csv.DictReader(handle) if int(row['episode_id']) == episode_id)
-    labels = pd.read_csv(data / 'hv_double_line_90kv_labels.csv').set_index('sample_id')
+    labels_path = data / LABEL_FILE
+    if digest(labels_path, 'md5') != PROTOCOL['labels_md5']:
+        raise ValueError(f'{labels_path} must match the pinned PROTECT-90 v1.0.0 labels checksum')
+    labels = pd.read_csv(labels_path).set_index('sample_id')
     label = labels.loc[episode_id]
     assert int(label.sc_type) == int(record['sc_type']) and label.fault_target == 'Line_2_3_a'
     fault_type = {0: 'three-phase', 1: 'line-to-line', 2: 'single-line-to-ground',
