@@ -1,6 +1,7 @@
 # Reproduce the DPSP Global 2026 PROTECT-90 rerun
 
-[Conference paper](https://doi.org/10.1049/icp.2026.1934) ·
+[Conference paper (DOI)](https://doi.org/10.1049/icp.2026.1934) ·
+[IEEE Xplore](https://ieeexplore.ieee.org/document/11775371) ·
 [Corrected arXiv v2](https://arxiv.org/abs/2512.15385v2) ·
 [Paper BibTeX](CITATION.bib) ·
 [PROTECT-90 v1.0.0](https://doi.org/10.5281/zenodo.21109169)

@@ -26,7 +26,7 @@ We test how well machine learning detects, identifies, classifies, and locates f
 | Study | What to run | Where to start |
 | --- | --- | --- |
 | **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. | [Guide](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) · [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/v2.0.0) |
-| **DPSP Global 2026** | Neural networks for fault classification and localization. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) |
+| **DPSP Global 2026** | Neural networks for fault classification and localization. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) · [IEEE Xplore](https://ieeexplore.ieee.org/document/11775371) |
 
 **To run a benchmark**, follow its guide to install the wheel in the study's locked Linux environment. Download the labels CSV and waveform ZIP from [Zenodo](https://doi.org/10.5281/zenodo.21109169) into the same directory. On a compute node, run a smoke test before starting the full benchmark.
 
