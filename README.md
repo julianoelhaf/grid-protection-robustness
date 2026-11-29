@@ -25,8 +25,8 @@ We test how well machine learning detects, identifies, classifies, and locates f
 
 | Study | What to run | Where to start |
 | --- | --- | --- |
-| **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. 260 cases, 1,300 fits. | [Guide](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) · [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/v2.0.0) |
-| **DPSP Global 2026** | Neural networks for fault classification and fault localization. 29 conditions, 290 fits. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) |
+| **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. | [Guide](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) · [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/v2.0.0) |
+| **DPSP Global 2026** | Neural networks for fault classification and localization. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) |
 
 Each guide links the locked environment, input files, smoke test, full run, and evidence verifier for its study. The guides document differences between the PROTECT-90 reruns and the papers.
 
