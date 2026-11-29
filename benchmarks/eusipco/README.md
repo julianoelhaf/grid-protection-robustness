@@ -26,7 +26,7 @@ identify exactly which fits generated them.
 
 ## Verify first
 
-Download the [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/v2.0.0)
+Download the [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/eusipco-v2.0.0)
 and verify the supplement SHA-256 before extracting it. Install the
 wheel with the EUSIPCO lockfile using the [full setup guide](../../docs/reproduce.md).
 
