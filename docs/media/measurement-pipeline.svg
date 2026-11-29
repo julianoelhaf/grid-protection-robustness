@@ -23,9 +23,9 @@
       <text x="35" y="254">Current · Voltage</text>
     </g>
     <g id="conditions">
-      <rect x="236" y="64" width="180" height="278" fill="#edf7f4" stroke="#176a63"/>
+      <rect x="236" y="64" width="197" height="278" fill="#edf7f4" stroke="#176a63"/>
       <text x="253" y="101" font-weight="700">Complete inputs</text>
-      <path d="M252 121H400" stroke="#99bcb7"/>
+      <path d="M252 121H417" stroke="#99bcb7"/>
       <text x="253" y="153" font-weight="700">Test conditions</text>
       <circle cx="256" cy="185" r="2.5" fill="#176a63"/>
       <text x="267" y="191">Current or voltage</text>
@@ -39,10 +39,12 @@
     </g>
     <g id="flow" fill="none" stroke="#394c61" stroke-width="2.2">
       <path d="M201 203H230" marker-end="url(#arrow)"/>
-      <path d="M419 203H466"/>
+      <path d="M436 203H466"/>
       <path d="M466 131V275"/>
-      <path d="M466 131H509M466 275H509" marker-end="url(#arrow)"/>
-      <path d="M671 131H698M671 275H698" marker-end="url(#arrow)"/>
+      <path d="M466 131H509" marker-end="url(#arrow)"/>
+      <path d="M466 275H509" marker-end="url(#arrow)"/>
+      <path d="M671 131H698" marker-end="url(#arrow)"/>
+      <path d="M671 275H698" marker-end="url(#arrow)"/>
     </g>
     <circle cx="466" cy="203" r="3.5" fill="#394c61"/>
     <g id="eusipco">
