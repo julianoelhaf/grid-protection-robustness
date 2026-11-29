@@ -3,10 +3,10 @@
 <p align="center"><strong>How well can machine learning protect the grid when relay measurements are degraded?</strong></p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/2505.15560v2"><img src="https://img.shields.io/badge/Paper-EUSIPCO_2025-2457AD?style=for-the-badge" alt="EUSIPCO 2025 paper"></a>
-  <a href="https://arxiv.org/abs/2512.15385v2"><img src="https://img.shields.io/badge/Paper-DPSP_Global_2026-A84324?style=for-the-badge" alt="DPSP Global 2026 paper"></a>
-  <a href="https://doi.org/10.5281/zenodo.21109169"><img src="https://img.shields.io/badge/Dataset-PROTECT--90-00645C?style=for-the-badge" alt="PROTECT-90 dataset"></a>
-  <a href="#reproduce"><img src="https://img.shields.io/badge/Start-Reproduce-33465C?style=for-the-badge" alt="Start reproducing"></a>
+  <a href="https://doi.org/10.23919/EUSIPCO63237.2025.11226584"><img src="https://img.shields.io/badge/IEEE-EUSIPCO_2025-2457AD" alt="EUSIPCO 2025 paper (IEEE)"></a>
+  <a href="https://doi.org/10.1049/icp.2026.1934"><img src="https://img.shields.io/badge/IET-DPSP_Global_2026-A84324" alt="DPSP Global 2026 paper (IET)"></a>
+  <a href="https://doi.org/10.5281/zenodo.21109169"><img src="https://img.shields.io/badge/Dataset-PROTECT--90-00645C" alt="PROTECT-90 dataset"></a>
+  <a href="#reproduce"><img src="https://img.shields.io/badge/Start-Reproduce-33465C" alt="Start reproducing"></a>
 </p>
 
 We test how well machine learning detects, identifies, classifies, and locates faults when relay measurements are incomplete. Both benchmarks use **9,022 simulated fault episodes** from [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169) with fixed episode splits.
