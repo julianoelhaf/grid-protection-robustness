@@ -1,6 +1,6 @@
 <h1 align="center">Grid Protection Robustness</h1>
 
-<p align="center"><strong>How well can machine learning protect the grid when measurements disappear?</strong></p>
+<p align="center"><strong>How well can machine learning protect the grid when relay measurements are degraded?</strong></p>
 
 <p align="center">
   <a href="https://arxiv.org/abs/2505.15560v2"><img src="https://img.shields.io/badge/Paper-EUSIPCO_2025-2457AD?style=for-the-badge" alt="EUSIPCO 2025 paper"></a>
@@ -9,13 +9,15 @@
   <a href="#reproduce"><img src="https://img.shields.io/badge/Start-Reproduce-33465C?style=for-the-badge" alt="Start reproducing"></a>
 </p>
 
-Two benchmarks test what models can still infer when current, voltage, or other measurements are missing. Both use **9,022 simulated fault episodes** from [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169) with fixed episode splits.
+We test how well machine learning detects, identifies, classifies, and locates faults when relay measurements are incomplete. Both benchmarks use **9,022 simulated fault episodes** from [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169) with fixed episode splits.
 
-Loss of current has a very different effect across tasks. Fault detection stays near 0.99 macro F1, while identifying the faulted line and estimating the fault location become much harder.
+![Benchmark pipeline. PROTECT-90 current and voltage windows are tested with complete or disrupted inputs. EUSIPCO uses random forests for fault detection and faulted-line identification. DPSP uses multilayer perceptrons for fault classification and localization.](docs/media/measurement-pipeline.svg)
 
-![Current-loss comparison. Detection macro F1 changes from 0.993 to 0.995, faulted-line identification from 0.996 to 0.359, and fault classification from 0.990 to 0.964. Localization MAE rises from 7.77% to 20.56% of line length.](docs/media/current-loss.png)
+**Tested disruptions.** Loss of current, voltage, a phase, a relay or a group of relays, contiguous gaps, and lower sampling rates. The benchmark guides define the exact conditions for each paper.
 
-*PROTECT-90 rerun results. EUSIPCO F1 averages five window lengths. DPSP values are means over five episode-grouped folds. Higher F1 and lower localization MAE are better. [Regenerate the figure](tools/plot_readme_results.py).*
+**Possible extensions.** Additive measurement noise, sensor gain or offset errors, clipping, sampling jitter, and clock offsets between relays.
+
+**What changed most under current loss?** EUSIPCO fault detection stayed near 0.99 macro F1, while faulted-line identification fell from 0.996 to 0.359. DPSP localization error rose from 7.77% to 20.56% of line length. [See the current-loss comparison](docs/media/current-loss.png).
 
 ## Reproduce
 
@@ -24,7 +26,7 @@ Loss of current has a very different effect across tasks. Fault detection stays 
 | **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. 260 cases, 1,300 fits. | [Guide](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) · [v2.0.0 release](https://github.com/julianoelhaf/grid-protection-robustness/releases/tag/v2.0.0) |
 | **DPSP Global 2026** | Neural networks for fault classification and fault localization. 29 conditions, 290 fits. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) |
 
-Each guide links the locked environment, input files, smoke test, full run, and evidence verifier for its study. The results above come from the later PROTECT-90 benchmarks. The guides identify differences from the historical paper results.
+Each guide links the locked environment, input files, smoke test, full run, and evidence verifier for its study. The guides document differences between the PROTECT-90 reruns and the papers.
 
 ## Cite
 
