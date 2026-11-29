@@ -42,69 +42,72 @@ def comparisons(repo):
 
 
 def draw(rows, output, qa_exports=False):
-    navy, muted, paper, grid = "#12253d", "#4a5d71", "#f6f8fb", "#dce3eb"
-    blue, orange = "#2457ad", "#a84324"
+    ink, accent, line = "#24292f", "#245e94", "#a4abb2"
     plt.rcParams.update({
         "font.family": "sans-serif",
-        "font.sans-serif": ["DejaVu Sans", "Arial"],
+        "font.sans-serif": ["Arial", "DejaVu Sans"],
+        "font.size": 9,
+        "text.color": ink,
+        "axes.labelcolor": ink,
+        "axes.edgecolor": ink,
         "svg.fonttype": "none",
         "pdf.fonttype": 42,
-        "text.color": navy,
-        "axes.facecolor": paper,
     })
-    fig = plt.figure(figsize=(10, 5.05), facecolor=paper)
-    fig.text(.045, .908, "PROTECT-90  /  CURRENT LOSS", color=blue, fontsize=10.5, weight="bold")
-    fig.text(.045, .813, "When current measurements go missing", fontsize=24, weight="bold")
-    fig.text(.045, .741, "Relative performance loss against complete input for each task.",
-             fontsize=12, color=muted)
-    ax = fig.add_axes((.32, .21, .40, .43))
-    ax.patch.set_visible(False)
-    ax.set_xlim(-12, 180)
-    ax.set_ylim(-.6, 4.65)
-    ax.set_xticks([0, 50, 100, 150])
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.0f}%"))
-    ax.tick_params(axis="x", which="both", color=muted, labelcolor=muted, length=0, pad=8, labelsize=10)
-    ax.set_yticks([])
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    ax.grid(axis="x", color=grid, linewidth=1)
-    ax.set_axisbelow(True)
-    ax.axvline(0, color="#8697ab", linewidth=1.35, zorder=2)
+    fig = plt.figure(figsize=(7.2, 2.45), facecolor="white")
+    f1 = fig.add_axes((.245, .25, .32, .53))
+    mae = fig.add_axes((.655, .25, .32, .53))
+    for ax in (f1, mae):
+        ax.patch.set_visible(False)
+        ax.set_ylim(-.45, 2.65)
+        ax.spines[["left", "right", "top"]].set_visible(False)
+        ax.spines["bottom"].set_linewidth(.65)
+        ax.tick_params(axis="x", length=3, width=.65, color=ink, labelcolor=ink)
+        ax.tick_params(axis="y", length=0, pad=7, labelcolor=ink)
+        ax.set_axisbelow(True)
 
-    ys = [3.48, 2.45, 1.03, 0]
-    ax.text(-.64, 4.33, "EUSIPCO 2025", transform=ax.get_yaxis_transform(),
-            fontsize=10.5, color=blue, weight="bold", va="center")
-    ax.text(-.64, 1.82, "DPSP GLOBAL 2026", transform=ax.get_yaxis_transform(),
-            fontsize=10.5, color=orange, weight="bold", va="center")
-    ax.text(1.16, 4.33, "COMPLETE  →  NO CURRENT", transform=ax.get_yaxis_transform(),
-            fontsize=8.9, color=muted, weight="bold", va="center")
+    def pair(ax, y, complete, missing):
+        ax.hlines(y, *sorted((complete, missing)), color=line, linewidth=1.35)
+        ax.plot(complete, y, "o", markersize=6.2, markerfacecolor="white",
+                markeredgecolor=ink, markeredgewidth=.9, label="Complete input")
+        ax.plot(missing, y, "o", markersize=4.2, color=accent, label="Without current")
 
-    for index, (y, (label, baseline, missing, metric)) in enumerate(zip(ys, rows, strict=True)):
-        color = blue if index < 2 else orange
-        loss = (baseline - missing) / baseline * 100
-        if metric == "MAE":
-            loss *= -1
-        ax.barh(y, loss, height=.43, color=color, zorder=3)
-        if abs(loss) < 5:
-            ax.scatter([loss], [y], s=20, color=color, zorder=4)
-        ax.text(loss + (4 if loss >= 0 else -4), y, f"{loss:.1f}%".replace("-", "−"),
-                ha="left" if loss >= 0 else "right", va="center", fontsize=10, color=color, weight="bold")
-        ax.text(-.64, y, label, transform=ax.get_yaxis_transform(), va="center", fontsize=11.5)
-        detail = (f"{baseline:.3f} → {missing:.3f} F1" if metric == "F1"
-                  else f"{baseline:.2f}% → {missing:.2f}% MAE")
-        ax.text(1.16, y, detail, transform=ax.get_yaxis_transform(), va="center", fontsize=10.5)
+    f1.set_title("a   Classification tasks", loc="left", fontsize=9.6, weight="bold", pad=7)
+    f1.set_xlim(0, 1.04)
+    f1.set_xticks([0, .25, .5, .75, 1])
+    f1.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+    f1.set_xlabel("Macro F1", labelpad=4)
+    f1.set_yticks([2, 1, 0], ["Detection (EUSIPCO)",
+                              "Line ID (EUSIPCO)",
+                              "Classification (DPSP)"])
+    for y, (_, complete, missing, _) in enumerate(reversed(rows[:3])):
+        pair(f1, y, complete, missing)
 
-    fig.text(.045, .094, "Positive values mean worse performance. Lower F1 and higher MAE both count as losses.",
-             fontsize=9.5, color=muted)
-    fig.text(.045, .052, "EUSIPCO F1 averages five window sizes. DPSP values are five-fold means; MAE is % of line length.",
-             fontsize=9.5, color=muted)
+    mae.set_title("b   Fault localization (DPSP)", loc="left", fontsize=9.6, weight="bold", pad=7)
+    mae.set_xlim(0, 25.5)
+    mae.set_xticks([0, 5, 10, 15, 20, 25])
+    mae.set_yticks([])
+    mae.set_xlabel("MAE (% of line length)", labelpad=4)
+    _, complete, missing, _ = rows[3]
+    pair(mae, 1, complete, missing)
+    for value, color in ((complete, ink), (missing, accent)):
+        mae.annotate(f"{value:.2f}", (value, 1), xytext=(0, 7), textcoords="offset points",
+                     ha="center", va="bottom", fontsize=9, color=color)
+
+    handles, labels = f1.get_legend_handles_labels()
+    fig.legend(handles[:2], labels[:2], loc="upper right", bbox_to_anchor=(.985, .995),
+               ncol=2, frameon=False, columnspacing=1.1, handletextpad=.25, fontsize=8.8)
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=300, facecolor=paper)
     if qa_exports:
-        fig.savefig(output.with_suffix(".pdf"), facecolor=paper)
-        fig.savefig(output.with_suffix(".svg"), facecolor=paper)
+        from audit_panel_alignment import require_matplotlib_panel_alignment
+        require_matplotlib_panel_alignment(
+            fig, json_out=str(output.with_suffix(".alignment.json")),
+            panel_ids=["a", "b"], row_groups=[["a", "b"]],
+            tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True,
+        )
+        fig.savefig(output.with_suffix(".pdf"), facecolor="white")
+        fig.savefig(output.with_suffix(".svg"), facecolor="white")
+    fig.savefig(output, dpi=300, facecolor="white")
     plt.close(fig)
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

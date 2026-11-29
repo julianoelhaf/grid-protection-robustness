@@ -13,9 +13,9 @@ Two benchmarks test what models can still infer when current, voltage, or other 
 
 Loss of current has a very different effect across tasks. Fault detection stays near 0.99 macro F1, while identifying the faulted line and estimating the fault location become much harder.
 
-![Relative performance loss without current measurements. Fault detection changes by −0.2%, faulted-line identification loses 63.9%, fault classification loses 2.6%, and fault localization MAE increases by 164.8%.](docs/media/current-loss.png)
+![Current-loss comparison. Detection macro F1 changes from 0.993 to 0.995, faulted-line identification from 0.996 to 0.359, and fault classification from 0.990 to 0.964. Localization MAE rises from 7.77% to 20.56% of line length.](docs/media/current-loss.png)
 
-*PROTECT-90 rerun results. Each task is compared with its own complete-input baseline. [Regenerate the figure](tools/plot_readme_results.py).*
+*PROTECT-90 rerun results. EUSIPCO F1 averages five window lengths. DPSP values are means over five episode-grouped folds. Higher F1 and lower localization MAE are better. [Regenerate the figure](tools/plot_readme_results.py).*
 
 ## Reproduce
 
@@ -30,7 +30,7 @@ Each guide links the locked environment, input files, smoke test, full run, and 
 
 Cite the relevant conference paper and the [PROTECT-90 dataset](https://doi.org/10.5281/zenodo.21109169).
 
-<details>
+<details open>
 <summary><strong>EUSIPCO 2025 · BibTeX</strong></summary>
 
 ```bibtex
@@ -49,7 +49,7 @@ Cite the relevant conference paper and the [PROTECT-90 dataset](https://doi.org/
 
 </details>
 
-<details>
+<details open>
 <summary><strong>DPSP Global 2026 · BibTeX</strong></summary>
 
 ```bibtex
