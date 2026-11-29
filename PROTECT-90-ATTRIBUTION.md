@@ -17,7 +17,7 @@ The dataset is licensed under Creative Commons Attribution 4.0 International.
   fold assignments. Held-out truth arrays use the corresponding line or
   detection labels. Prediction arrays and scores are benchmark outputs.
 - The README poster adapts the phase-A current and voltage waveforms from
-  PROTECT-90 episode 7489, relay `Bus_2_Line_02_03A`. It selects one 50 ms window,
+  PROTECT-90 episode 3767, relay `Bus_2_Line_02_03A`. It selects one 50 ms window,
   scales each channel to its complete-window peak, and shows the effects of
   benchmark masking and decimation. The poster's waveform panels are CC BY 4.0.
 - The original waveforms are available from the dataset deposit.

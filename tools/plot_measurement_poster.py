@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-EPISODE = 7489
+EPISODE = 3767
 RATE = 6400
 WINDOW_MS = 50
 STRIDE = 16
@@ -70,98 +70,64 @@ def example(data, repo, episode_id):
 
 def draw(data, episode_id, output, qa):
     t, raw, lost, gap, decimated, edges, duration_ms, fault_type = data
-    ink, muted, border = '#182b40', '#475b71', '#ccd6e0'
-    colors = ['#006f6b', '#294b91']
-    orange, neutral = '#a14f26', '#adb8c4'
+    ink, grid = '#152233', '#b8c7d4'
+    colors = ['#00655f', '#214581']
+    mask_color = '#a04420'
     plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans', 'Arial'],
-                         'font.size': 10, 'text.color': ink,
-                         'axes.labelcolor': ink, 'svg.fonttype': 'none', 'pdf.fonttype': 42,
-                         'path.simplify': False, 'svg.hashsalt': 'protect90-readme-poster'})
-    fig = plt.figure(figsize=(10, 9.8), facecolor='white')
-    fig.text(.065, .96, 'What reaches the protection model?', fontsize=25, weight='bold', va='top')
-    fig.text(.065, .915, f'PROTECT-90 episode {episode_id} · phase-A traces · {duration_ms:.0f} ms {fault_type} fault',
-             fontsize=12, color=muted, va='top')
-    fig.add_artist(plt.Line2D([.065, .965], [.884, .884], transform=fig.transFigure, lw=.85, color=border))
-    fig.text(.065, .858, 'Current', color=colors[0], weight='bold')
-    fig.text(.16, .858, 'Voltage', color=colors[1], weight='bold')
-    fig.text(.261, .858, 'Dashed vertical line marks fault inception', color=muted)
-    fig.text(.965, .858, 'Each channel scaled to its complete-window peak', ha='right', color=muted)
+                         'font.size': 13, 'text.color': ink, 'axes.labelcolor': ink,
+                         'svg.fonttype': 'none', 'pdf.fonttype': 42, 'path.simplify': False,
+                         'svg.hashsalt': 'protect90-readme-poster'})
+    fig = plt.figure(figsize=(10, 6.65), facecolor='white')
+    fig.text(.065, .95, 'How disruptions change relay signals', fontsize=25, weight='bold', va='top')
+    fig.text(.065, .85, 'Current', color=colors[0], weight='bold')
+    fig.text(.185, .85, 'Voltage', color=colors[1], weight='bold')
+    fig.add_artist(plt.Line2D([.31, .344], [.86, .86], transform=fig.transFigure,
+                              lw=1.25, color=ink, ls=(0, (3, 2))))
+    fig.text(.355, .85, 'Fault onset')
+    fig.add_artist(plt.Line2D([.515, .549], [.86, .86], transform=fig.transFigure,
+                              lw=2, color=mask_color))
+    fig.text(.56, .85, 'Zeroed', color=mask_color)
+    fig.text(.95, .85, f'{duration_ms:.0f} ms {fault_type} fault', ha='right')
 
-    for k, (title, note, values) in enumerate([
-        ('Complete input', '6.4 kHz · fault continues beyond this window', raw),
-        ('Current loss', 'Current zeroed · voltage retained', lost),
-        ('20 ms data gap', 'Both channels zeroed inside the shaded interval', gap),
-        ('400 Hz sampling', 'Keep every 16th sample · dots are retained values', decimated),
+    for k, (title, values) in enumerate([
+        ('Complete input', raw), ('Current loss', lost),
+        ('20 ms gap', gap), ('400 Hz sampling', decimated),
     ]):
         row, col = divmod(k, 2)
-        x = [.08, .55][col]
-        top = [.772, .524][row]
-        fig.text(x - .023, top + .055, 'abcd'[k], fontsize=14, weight='bold')
-        fig.text(x + .006, top + .056, title, fontsize=14, weight='bold')
-        fig.text(x + .006, top + .027, note, fontsize=10, color=muted)
-        for i, label in enumerate(('I', 'V')):
-            ax = fig.add_axes((x, top - .072 - i * .081, .407, .067))
-            ax.set_xlim(t[0], t[0] + WINDOW_MS)
-            ax.set_ylim(-1.1, 1.1)
+        x = [.085, .553][col]
+        top = [.755, .398][row]
+        fig.text(x - .03, top + .027, 'abcd'[k], fontsize=14, weight='bold')
+        fig.text(x + .012, top + .027, title, fontsize=17, weight='bold')
+        for i in (0, 1):
+            ax = fig.add_axes((x, top - .12 - i * .129, .397, .112))
+            ax.set_ylim(-1.13, 1.13)
             ax.set_yticks([-1, 0, 1], ['−1', '0', '+1'])
-            ax.set_xticks([0, 10, 20, 30, 40])
-            ax.tick_params(axis='both', length=2.5, width=.6, colors=muted, labelsize=9)
+            ax.set_xticks([-10, 0, 10, 20, 30, 40])
+            ax.set_xlim(min(-10, t[0]), max(40, t[0] + WINDOW_MS))
+            ax.tick_params(axis='both', length=3, width=.75, colors=ink, labelsize=11)
             ax.tick_params(axis='x', bottom=i == 1, labelbottom=i == 1)
             ax.spines[['top', 'right']].set_visible(False)
-            ax.spines[['left', 'bottom']].set_color(border)
-            ax.axhline(0, color=border, lw=.7)
-            ax.axvline(0, color=ink, lw=.8, ls=(0, (3, 2)), zorder=3)
-            ax.set_ylabel(label, rotation=0, rotation_mode='anchor', labelpad=9,
-                          color=colors[i], weight='bold')
+            ax.spines[['left', 'bottom']].set_color(grid)
+            ax.axhline(0, color=grid, lw=.75)
+            ax.axvline(0, color=ink, lw=1.05, ls=(0, (3, 2)), zorder=3)
             if k == 0 or (k == 1 and i == 1):
-                ax.plot(t, values[:, i], color=colors[i], lw=1.5)
+                ax.plot(t, values[:, i], color=colors[i], lw=1.8)
             elif k == 3:
-                ax.plot(t, raw[:, i], color=neutral, lw=.9)
-                ax.plot(t[::STRIDE], values[:, i], 'o', color=colors[i], markersize=3.5, zorder=4)
+                ax.plot(t[::STRIDE], values[:, i], 'o', color=colors[i], markersize=4.6, zorder=4)
+            elif k == 1:
+                ax.plot(t, values[:, i], color=mask_color, lw=2, zorder=4)
             else:
-                ax.plot(t, raw[:, i], color=neutral, lw=.9)
-                sl = slice(None) if k == 1 else (t >= edges[0]) & (t < edges[1])
-                if k == 2:
-                    ax.axvspan(*edges, facecolor='#f6e5d8', zorder=0)
-                    ax.plot(t, np.where(sl, np.nan, values[:, i]), color=colors[i], lw=1.5)
-                ax.plot(t[sl], values[:, i][sl], color=orange, lw=2, zorder=4)
+                in_gap = (t >= edges[0]) & (t < edges[1])
+                ax.axvspan(*edges, facecolor='#f6e5d8', zorder=0)
+                ax.plot(t, np.where(in_gap, np.nan, values[:, i]), color=colors[i], lw=1.8)
+                ax.plot(t[in_gap], values[in_gap, i], color=mask_color, lw=2, zorder=4)
 
-    fig.text(.514, .327, 'Time from fault inception (ms)', ha='center', color=muted)
-
-    fig.text(.057, .287, 'e', fontsize=14, weight='bold')
-    fig.text(.086, .288, 'Closer look at fault inception', fontsize=14, weight='bold')
-    fig.text(.957, .288, 'Phase-A current from panel d', fontsize=10, color=muted, ha='right')
-    zoom = fig.add_axes((.08, .146, .877, .109))
-    around = (t >= -5) & (t <= 5)
-    ymin, ymax = sorted((raw[around, 0].min(), raw[around, 0].max()))
-    zoom.set(xlim=(-5, 5), ylim=(ymin - .04, ymax + .06), xlabel='Time from fault inception (ms)')
-    zoom.spines[['top', 'right']].set_visible(False)
-    zoom.spines[['left', 'bottom']].set_color(border)
-    zoom.tick_params(axis='both', length=2.5, width=.6, colors=muted, labelsize=9)
-    zoom.set_ylabel('I', rotation=0, rotation_mode='anchor', labelpad=9,
-                    color=colors[0], weight='bold')
-    zoom.set_xticks([-5, -2.5, 0, 2.5, 5])
-    zoom.axvline(0, color=ink, lw=.8, ls=(0, (3, 2)), zorder=2)
-    zoom.plot(t[around], raw[around, 0], '.-', color=neutral, lw=1, ms=2.5,
-              label='Original samples · 6.4 kHz')
-    zoom.plot(t[::STRIDE][around[::STRIDE]], decimated[around[::STRIDE], 0], 'o',
-              color=colors[0], ms=5.5, zorder=4,
-              label='Retained samples · 2.5 ms apart')
-    zoom.legend(loc='upper right', frameon=False, fontsize=9, handlelength=1.4, borderpad=.15,
-                facecolor='white')
-
-    fig.add_artist(plt.Line2D([.065, .965], [.104, .104], transform=fig.transFigure, lw=.85, color=border))
-    fig.text(.065, .079, 'EUSIPCO 2025', color=colors[0], weight='bold', fontsize=11)
-    fig.text(.55, .079, 'DPSP GLOBAL 2026', color=colors[1], weight='bold', fontsize=11)
-    fig.text(.065, .054, 'Random forest → fault detection and line identification', fontsize=10)
-    fig.text(.55, .054, 'MLP → fault classification and localization', fontsize=10)
-    fig.text(.065, .026, 'Illustration uses one 50 ms benchmark window. Faint traces show the complete input.',
-             fontsize=9, color=muted)
+    fig.text(.516, .045, 'Time from fault onset (ms)', ha='center', fontsize=13)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     if qa:
         from audit_panel_alignment import require_matplotlib_panel_alignment
-        ids = [f'{letter}{channel}' for letter in 'abcd' for channel in ('I', 'V')] + ['e']
+        ids = [f'{letter}{channel}' for letter in 'abcd' for channel in ('I', 'V')]
         require_matplotlib_panel_alignment(fig, json_out=str(output.with_suffix('.alignment.json')),
                                           panel_ids=ids, row_groups=[[ids[j], ids[j + 2]]
                                                                    for j in (0, 1, 4, 5)], strict=True)
