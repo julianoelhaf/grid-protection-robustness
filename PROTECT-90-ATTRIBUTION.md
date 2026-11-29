@@ -16,8 +16,11 @@ The dataset is licensed under Creative Commons Attribution 4.0 International.
   the eligible windows and add window start times, detection labels and
   fold assignments. Held-out truth arrays use the corresponding line or
   detection labels. Prediction arrays and scores are benchmark outputs.
-- The source and evidence downloads contain derived metadata and checksums.
-  The waveforms are available from the dataset deposit.
+- The README poster adapts the phase-A current and voltage waveforms from
+  PROTECT-90 episode 0, relay `Bus_2_Line_02_03A`. It selects one 50 ms window,
+  scales each channel to its complete-window peak, and shows the effects of
+  benchmark masking and decimation. The poster's waveform panels are CC BY 4.0.
+- The original waveforms are available from the dataset deposit.
 
 The MIT notice in the release source and in the historical
 `supplement/execution/source.tar` applies to the software. PROTECT-90

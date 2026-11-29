@@ -11,7 +11,9 @@
 
 We test how well machine learning detects, identifies, classifies, and locates faults when relay measurements are incomplete. Both benchmarks use **9,022 simulated fault episodes** from [PROTECT-90 v1.0.0](https://zenodo.org/records/21109169) with fixed episode splits.
 
-![Benchmark pipeline. PROTECT-90 current and voltage windows are tested with complete or disrupted inputs. EUSIPCO uses random forests for fault detection and faulted-line identification. DPSP uses multilayer perceptrons for fault classification and localization.](docs/media/measurement-pipeline.svg)
+[![Waveform poster. The same PROTECT-90 phase-A current and voltage pair under complete input, current loss, a 20 ms gap, and 400 Hz decimation. A dashed line marks fault inception.](docs/media/measurement-poster.svg)](docs/media/measurement-poster.svg)
+
+*One 50 ms window from PROTECT-90 episode 0. Each channel is scaled to its peak absolute value in the complete window. [Waveform attribution](PROTECT-90-ATTRIBUTION.md) · [Regenerate the poster](tools/plot_measurement_poster.py).*
 
 **Tested disruptions.** Loss of current, voltage, a phase, a relay or a group of relays, contiguous gaps, and lower sampling rates. The benchmark guides define the exact conditions for each paper.
 
