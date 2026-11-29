@@ -11,33 +11,35 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-EPISODE = 0
+EPISODE = 7489
 RATE = 6400
 WINDOW_MS = 50
 STRIDE = 16
 GAP_MS = 20
 
 
-def example(data, repo):
+def example(data, repo, episode_id):
     from grid_protection_robustness.run_matrix import masked, parameters
     from grid_protection_robustness.waveforms import read_episode
     from sparse_fault_detect.data.create_windows import extract_windows_from_dataframe
     import pandas as pd
 
     with (repo / 'src/grid_protection_robustness/protocol/episode_folds.csv').open(newline='') as handle:
-        record = next(row for row in csv.DictReader(handle) if int(row['episode_id']) == EPISODE)
+        record = next(row for row in csv.DictReader(handle) if int(row['episode_id']) == episode_id)
     labels = pd.read_csv(data / 'hv_double_line_90kv_labels.csv').set_index('sample_id')
-    label = labels.loc[EPISODE]
-    assert int(label.sc_type) == int(record['sc_type']) == 2
+    label = labels.loc[episode_id]
+    assert int(label.sc_type) == int(record['sc_type']) and label.fault_target == 'Line_2_3_a'
+    fault_type = {0: 'three-phase', 1: 'line-to-line', 2: 'single-line-to-ground',
+                  3: 'double-line-to-ground'}[int(label.sc_type)]
     with ZipFile(data / 'hv_double_line_90kv_preprocessed_data.zip') as archive:
         name, = (name for name in archive.namelist()
-                 if Path(name).name == f'{EPISODE}_sample_hv_double_line_90kv.pkl')
-        episode, channels = read_episode(archive.read(name), record['waveform_sha256'], EPISODE, None, RATE)
+                 if Path(name).name == f'{episode_id}_sample_hv_double_line_90kv.pkl')
+        episode, channels = read_episode(archive.read(name), record['waveform_sha256'], episode_id, None, RATE)
     config = parameters(WINDOW_MS)
-    windows, metadata = extract_windows_from_dataframe(episode, label, EPISODE, config)
+    windows, metadata = extract_windows_from_dataframe(episode, label, episode_id, config)
     onset = float(label.t_evnt_start)
     start = metadata.start_time.to_numpy()
-    row = int(np.argmin(np.abs(start - (onset - .015))))
+    row = int(np.argmin(np.abs(start - (onset - .010))))
     assert metadata.fault.iloc[row] == 1
     baseline = windows[row:row + 1]
     # Use the sending-end phase-A current and voltage on the labeled line.
@@ -59,12 +61,15 @@ def example(data, repo):
     assert np.all(lost[:, 0] == 0) and np.array_equal(lost[:, 1], raw[:, 1])
     assert np.all(gap[g0:g1] == 0) and np.array_equal(gap[:g0], raw[:g0]) and np.array_equal(gap[g1:], raw[g1:])
     assert np.array_equal(decimated, raw[::STRIDE])
-    print(f'PROTECT-90 episode {EPISODE}, {relay}, start {start[row]:.6f} s, inception {onset:.6f} s')
-    return t, raw / scale, lost / scale, gap / scale, decimated / scale, (t[g0], t[g1])
+    duration_ms = (float(label.t_evnt_end) - onset) * 1000
+    assert t[g1] < t[-1] < duration_ms
+    print(f'PROTECT-90 episode {episode_id}, {relay}, window start {start[row]:.6f} s, '
+          f'inception {onset:.6f} s, fault lasts {duration_ms:.1f} ms')
+    return t, raw / scale, lost / scale, gap / scale, decimated / scale, (t[g0], t[g1]), duration_ms, fault_type
 
 
-def draw(data, output, qa):
-    t, raw, lost, gap, decimated, edges = data
+def draw(data, episode_id, output, qa):
+    t, raw, lost, gap, decimated, edges, duration_ms, fault_type = data
     ink, muted, border = '#182b40', '#475b71', '#ccd6e0'
     colors = ['#006f6b', '#294b91']
     orange, neutral = '#a14f26', '#adb8c4'
@@ -74,7 +79,7 @@ def draw(data, output, qa):
                          'path.simplify': False, 'svg.hashsalt': 'protect90-readme-poster'})
     fig = plt.figure(figsize=(10, 9.8), facecolor='white')
     fig.text(.065, .96, 'What reaches the protection model?', fontsize=25, weight='bold', va='top')
-    fig.text(.065, .915, 'Phase-A current and voltage · PROTECT-90 episode 0 · single-line-to-ground fault',
+    fig.text(.065, .915, f'PROTECT-90 episode {episode_id} · phase-A traces · {duration_ms:.0f} ms {fault_type} fault',
              fontsize=12, color=muted, va='top')
     fig.add_artist(plt.Line2D([.065, .965], [.884, .884], transform=fig.transFigure, lw=.85, color=border))
     fig.text(.065, .858, 'Current', color=colors[0], weight='bold')
@@ -83,7 +88,7 @@ def draw(data, output, qa):
     fig.text(.965, .858, 'Each channel scaled to its complete-window peak', ha='right', color=muted)
 
     for k, (title, note, values) in enumerate([
-        ('Complete input', '6.4 kHz · all samples retained', raw),
+        ('Complete input', '6.4 kHz · fault continues beyond this window', raw),
         ('Current loss', 'Current zeroed · voltage retained', lost),
         ('20 ms data gap', 'Both channels zeroed inside the shaded interval', gap),
         ('400 Hz sampling', 'Keep every 16th sample · dots are retained values', decimated),
@@ -99,7 +104,7 @@ def draw(data, output, qa):
             ax.set_xlim(t[0], t[0] + WINDOW_MS)
             ax.set_ylim(-1.1, 1.1)
             ax.set_yticks([-1, 0, 1], ['−1', '0', '+1'])
-            ax.set_xticks([-10, 0, 10, 20, 30])
+            ax.set_xticks([0, 10, 20, 30, 40])
             ax.tick_params(axis='both', length=2.5, width=.6, colors=muted, labelsize=9)
             ax.tick_params(axis='x', bottom=i == 1, labelbottom=i == 1)
             ax.spines[['top', 'right']].set_visible(False)
@@ -176,4 +181,4 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--qa', action='store_true')
     args = parser.parse_args()
-    draw(example(args.data, args.repo), args.out, args.qa)
+    draw(example(args.data, args.repo, EPISODE), EPISODE, args.out, args.qa)
