@@ -1,6 +1,7 @@
 """Train on clean calibration episodes and evaluate paired causal replays."""
 
 import csv
+import hashlib
 import json
 from collections import Counter
 from importlib.metadata import distribution, version
@@ -10,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from .algorithms import CurrentPickup, LearnedDetector, first_trip, rms
 from .checks import score_trip
-from .inputs import Recordings, file_sha256, read_plan
+from .inputs import Recordings, read_plan
 from .stressors import CONDITIONS, stressed_signals, waveform_sha256
 
 
@@ -85,9 +86,9 @@ def run(plan_path, out):
 
     origin = distribution("gridwaveforms").read_text("direct_url.json")
     manifest = {
-        "plan_sha256": file_sha256(plan_path),
+        "plan_sha256": hashlib.sha256(plan.source_bytes).hexdigest(),
         "partition_sha256": recordings.input_digests,
-        "plan": json.loads(plan_path.read_text()),
+        "plan": json.loads(plan.source_bytes),
         "channels": recordings.relay.channels,
         "window_samples": recordings.window_samples,
         "latency_clock": "waveform_sample_clock",

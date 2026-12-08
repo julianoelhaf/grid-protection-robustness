@@ -1,5 +1,6 @@
 """Installed stress-replay regressions using a generated GridWaveforms partition."""
 
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -11,6 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from grid_protection_stress import runner
 from grid_protection_stress.algorithms import CurrentPickup, first_trip
 from grid_protection_stress.checks import score_trip
 from grid_protection_stress.inputs import Recordings, file_sha256, read_plan
@@ -207,4 +209,84 @@ def test_invalid_inputs_cannot_publish_a_report(demo, tmp_path, issue, message):
     result = replay(plan_path, report, check=False)
     assert result.returncode == 1
     assert message in result.stderr
+    assert not report.exists()
+
+
+@pytest.mark.parametrize(("view_id", "graph_id", "accepted"), [
+    (104, 1, False),  # A held-out view of the same simulation.
+    (104, 2, True),   # Result IDs can repeat across graphs.
+    (101, 1, True),   # Two views of the same simulation in training.
+])
+def test_parent_episode_split(demo, tmp_path, view_id, graph_id, accepted):
+    inputs = tmp_path / "multi-view"
+    shutil.copytree(demo.parent, inputs)
+    labels_path = inputs / "y_demo.parquet"
+    labels = pd.read_parquet(labels_path)
+    labels["graph_id"] = 1
+    labels["result_id"] = labels.sample_id
+    labels.loc[labels.sample_id.eq(view_id), ["graph_id", "result_id"]] = (graph_id, 100)
+    labels.to_parquet(labels_path, index=False)
+
+    report = tmp_path / "report"
+    result = replay(inputs / "plan.json", report, check=False)
+    if accepted:
+        assert result.returncode == 0, result.stderr
+        assert (report / "episodes.csv").is_file()
+    else:
+        assert result.returncode == 1
+        assert "Source episode (1, 100) spans train and evaluation" in result.stderr
+        assert not report.exists()
+
+
+def test_manifest_records_the_plan_used_for_replay(demo, tmp_path, monkeypatch):
+    inputs = tmp_path / "editable-plan"
+    shutil.copytree(demo.parent, inputs)
+    plan_path = inputs / "plan.json"
+    original_bytes = plan_path.read_bytes()
+    original_plan = json.loads(original_bytes)
+    edited_plan = {**original_plan, "pickup_a": 999}
+    original_fit = runner.fit_algorithms
+
+    def replace_plan_during_run(recordings, plan):
+        algorithms = original_fit(recordings, plan)
+        replacement = plan_path.with_suffix(".tmp")
+        replacement.write_text(json.dumps(edited_plan))
+        replacement.replace(plan_path)
+        return algorithms
+
+    monkeypatch.setattr(runner, "fit_algorithms", replace_plan_during_run)
+    report = tmp_path / "report"
+    runner.run(plan_path, report)
+
+    assert json.loads(plan_path.read_bytes()) == edited_plan
+    manifest = json.loads((report / "manifest.json").read_bytes())
+    assert manifest["plan"] == original_plan
+    assert manifest["plan_sha256"] == hashlib.sha256(original_bytes).hexdigest()
+    assert manifest["algorithms"]["current_pickup"]["pickup_a_rms"] == original_plan["pickup_a"]
+
+
+@pytest.mark.parametrize(("issue", "error"), [
+    ("missing", "Grouped partitions need graph_id and result_id labels"),
+    ("inconsistent", "Episode 100 needs one complete source episode key"),
+])
+def test_grouped_partition_requires_consistent_parent_ids(demo, tmp_path, issue, error):
+    inputs = tmp_path / "grouped"
+    shutil.copytree(demo.parent, inputs)
+    manifest_path = inputs / "X_demo.raw.manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    manifest["parent_episode_columns"] = ["graph_id", "result_id"]
+    manifest_path.write_text(json.dumps(manifest))
+
+    labels_path = inputs / "y_demo.parquet"
+    labels = pd.read_parquet(labels_path)
+    labels["graph_id"] = "grid-1"
+    if issue == "inconsistent":
+        labels["result_id"] = labels.sample_id
+        labels.loc[1, "result_id"] = 999
+    labels.to_parquet(labels_path, index=False)
+
+    report = tmp_path / "report"
+    result = replay(inputs / "plan.json", report, check=False)
+    assert result.returncode == 1
+    assert error in result.stderr
     assert not report.exists()

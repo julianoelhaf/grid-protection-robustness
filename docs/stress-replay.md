@@ -29,7 +29,9 @@ for all plan episodes. Repeated samples in overlapping windows must agree.
 
 Use the generated plan as a template. It declares the relay, sample rate, stride,
 inclusive observation bounds, deadline in samples, pickup in A RMS, and the
-train/evaluation episode split. `time_origin_s` is the timestamp at sample zero.
+train/evaluation episode split. Views of a common source episode must stay in the
+same split. For double-ended line views, the runner groups by `(graph_id, result_id)`.
+`time_origin_s` is the timestamp at sample zero.
 `onset_sample` is required for `required_trip` episodes. Healthy and
 `external_fault` episodes should remain restrained. The gap start is on the
 same sample clock as the observation. The six noise reference scales follow
@@ -47,6 +49,7 @@ instant. It excludes computation, communication, and breaker operating time.
 
 - `manifest.json` stores the plan, partition digests, ordered channels, versions,
   and fitted algorithm parameters.
+  The embedded plan and checksum describe the bytes read at replay startup.
 - `episodes.csv` contains one row per episode, algorithm, and condition. It
   records the first trip, latency where meaningful, waveform fingerprint, and an
   explicit verdict and reason for each task.

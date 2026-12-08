@@ -10,6 +10,7 @@ import numpy as np
 
 
 SCENARIOS = {"healthy", "external_fault", "required_trip"}
+PARENT_EPISODE_COLUMNS = ("graph_id", "result_id")
 
 
 def integer(value, name, minimum=0):
@@ -45,6 +46,7 @@ class Episode:
 
 @dataclass(frozen=True)
 class Plan:
+    source_bytes: bytes
     partition: Path
     relay: str
     sampling_frequency_hz: int
@@ -62,7 +64,8 @@ class Plan:
 
 
 def read_plan(path):
-    data = json.loads(path.read_text())
+    source_bytes = path.read_bytes()
+    data = json.loads(source_bytes)
     observed = data["observation"]
     start = integer(observed["start_sample"], "observation start")
     end = integer(observed["end_sample"], "observation end", start + 1)
@@ -105,6 +108,7 @@ def read_plan(path):
             raise ValueError(f"The {split} split needs required-trip and restraint episodes")
 
     return Plan(
+        source_bytes,
         (path.parent / text(data["partition"], "partition")).resolve(),
         text(data["relay"], "relay"),
         integer(data["sampling_frequency_hz"], "sampling_frequency_hz", 1),
@@ -159,6 +163,13 @@ class Recordings:
             raise ValueError("Partition labels need sample_id, window_idx, and window_start_time")
         if labels["sample_id"].isna().any() or labels["sample_id"].dtype.kind not in "iu":
             raise ValueError("Partition sample_id values must be integers")
+        has_parent_ids = set(PARENT_EPISODE_COLUMNS).issubset(labels)
+        manifest = json.loads(files["manifest"].read_bytes())
+        if not has_parent_ids and (
+            manifest.get("view") == "double_line" or manifest.get("parent_episode_columns")
+        ):
+            raise ValueError("Grouped partitions need graph_id and result_id labels")
+        parent_splits = {}
         groups = labels.groupby("sample_id", sort=False).indices
         self.indices = {}
         for episode in plan.episodes:
@@ -167,6 +178,13 @@ class Recordings:
             if episode.sample_id not in groups:
                 raise ValueError(f"Missing episode {episode.sample_id} in the partition")
             rows = labels.iloc[groups[episode.sample_id]].sort_values("window_idx")
+            if has_parent_ids:
+                parent_rows = rows.loc[:, list(PARENT_EPISODE_COLUMNS)].drop_duplicates()
+                if len(parent_rows) != 1 or parent_rows.isna().any().any():
+                    raise ValueError(f"Episode {episode.sample_id} needs one complete source episode key")
+                parent = next(parent_rows.itertuples(index=False, name=None))
+                if parent_splits.setdefault(parent, episode.split) != episode.split:
+                    raise ValueError(f"Source episode {parent!r} spans train and evaluation")
             exact_grid = (rows["window_start_time"].to_numpy(dtype=float)
                           - episode.time_origin_s) * plan.sampling_frequency_hz
             if (rows["window_idx"].dtype.kind not in "iu"
