@@ -11,11 +11,15 @@ from sklearn.metrics import f1_score
 from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
 
-from sparse_fault_detect.data.create_windows import extract_windows_from_dataframe
+from sparse_fault_detect.data.create_windows import (
+    create_sliding_windows,
+    extract_windows_from_dataframe,
+)
 from sparse_fault_detect.models import data_sparsity
 from sparse_fault_detect.models.run_model import create_model_from_name
 
 from .waveforms import digest, read_episode
+from .window_backend import gridwaveforms_channels, gridwaveforms_slicer
 
 REFERENCE = Path(__file__).resolve().parent / "protocol"
 PROTOCOL = json.loads((REFERENCE / "manifest.json").read_text())
@@ -68,7 +72,7 @@ def relay_buses(names):
     return mapping
 
 
-def prepare(window, data_dir, staging, smoke=False, sample_dir=None):
+def prepare(window, data_dir, staging, smoke=False, sample_dir=None, window_backend="legacy"):
     labels_path = data_dir / LABEL_FILE
     if digest(labels_path, "md5") != PROTOCOL["labels_md5"]:
         raise ValueError("Labels must be from PROTECT-90 v1.0.0 (Zenodo 21109169)")
@@ -98,6 +102,9 @@ def prepare(window, data_dir, staging, smoke=False, sample_dir=None):
             else {Path(name).name: name for name in archive.namelist() if name.endswith(".pkl")}
         )
         cfg = parameters(window)
+        slice_episode = (
+            gridwaveforms_slicer(cfg) if window_backend == "gridwaveforms" else create_sliding_windows
+        )
         for i, (episode_id, record) in enumerate(labels.iterrows(), 1):
             payload = (
                 (sample_dir / f"{episode_id}.pkl").read_bytes()
@@ -112,7 +119,7 @@ def prepare(window, data_dir, staging, smoke=False, sample_dir=None):
                 names = actual
                 relay_buses(names)
             windows, targets = extract_windows_from_dataframe(
-                episode, record, int(episode_id), cfg
+                episode, record, int(episode_id), cfg, slice_episode=slice_episode
             )
             if windows.shape[1:] != (samples, 48) or not np.isfinite(windows).all():
                 raise ValueError(f"Invalid windows in episode {episode_id}: {windows.shape}")
@@ -150,9 +157,25 @@ def prepare(window, data_dir, staging, smoke=False, sample_dir=None):
     print(f"Prepared {offset} windows for {window} ms", flush=True)
 
 
-def masked(windows, condition, value, config, mapping):
+def masked(windows, condition, value, config, mapping, *, channels=None):
     if condition == "complete_input":
         return windows.reshape(len(windows), -1)
+    if channels is not None and condition in {
+        "missing_current", "missing_voltage", "phase_loss", "bus_loss", "relay_loss"
+    }:
+        selection = {
+            "missing_current": {"quantity": "cur"},
+            "missing_voltage": {"quantity": "vol"},
+            "phase_loss": {"phase": value},
+            "bus_loss": {"bus": value},
+            "relay_loss": {"relay": value},
+        }
+        selection = selection[condition]
+        if condition == "relay_loss":
+            selection["relay"] = int(value)
+        output = windows.copy()
+        output[..., gridwaveforms_channels(channels, **selection)] = 0
+        return output.reshape(len(output), -1)
     config.data_sparsity = Config(
         downsampling_factor=1,
         current_loss=False,
@@ -181,7 +204,7 @@ def masked(windows, condition, value, config, mapping):
     return data_sparsity.apply_sparsity_transform(windows, config)[0]
 
 
-def fit_case(case, cache, out, jobs, smoke=False):
+def fit_case(case, cache, out, jobs, smoke=False, *, window_backend="legacy"):
     matrix = pd.read_csv(REFERENCE / "matrix.csv", dtype={"value": str})
     row = matrix.loc[matrix.case.eq(case)].iloc[0]
     window, task, condition, value = int(row.window_ms), row.task, row.condition, row.value
@@ -199,6 +222,7 @@ def fit_case(case, cache, out, jobs, smoke=False):
         value,
         parameters(window),
         meta["relay_buses"],
+        channels=meta["names"] if window_backend == "gridwaveforms" else None,
     )
     target = y[task].to_numpy()[ids]
     folds, types = y.fold.to_numpy()[ids], y.sc_type.to_numpy()[ids]

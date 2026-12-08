@@ -24,6 +24,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from fcl_robustness import constants
+from grid_protection_robustness.window_backend import gridwaveforms_slicer, require_gridwaveforms
 from fcl_robustness.config import MainConfig
 from fcl_robustness.data_sparsity import (
     ChannelLayoutError,
@@ -158,6 +159,8 @@ def extract_windows_from_dataframe(
     labels_series: pd.Series,
     sample_id: int,
     config: MainConfig,
+    *,
+    slice_episode=create_sliding_windows,
 ) -> Tuple[np.ndarray, pd.DataFrame]:
     """Window and label a single episode."""
     t_evnt_start = float(labels_series["t_evnt_start"])
@@ -167,7 +170,7 @@ def extract_windows_from_dataframe(
     phase_select = int(labels_series["phase_select"])
     sc_type = int(labels_series["sc_type"])
 
-    windows = create_sliding_windows(
+    windows = slice_episode(
         dataframe=dataframe,
         labels_series=labels_series,
         config=config,
@@ -203,6 +206,9 @@ def extract_and_label_windows(
     batch_sample_ids: List[int],
     labels_df: pd.DataFrame,
     config: MainConfig,
+    *,
+    slice_episode=create_sliding_windows,
+    window_backend="legacy",
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Window a batch of episodes and apply the data sparsity scenario."""
     list_of_window_data, list_of_window_labels = [], []
@@ -226,6 +232,7 @@ def extract_and_label_windows(
                 labels_series=labels_row,
                 sample_id=sample_id,
                 config=config,
+                slice_episode=slice_episode,
             )
             list_of_window_data.append(window_data)
             list_of_window_labels.append(window_labels)
@@ -240,7 +247,9 @@ def extract_and_label_windows(
         return np.array([]), np.array([])
 
     window_data = np.concatenate(list_of_window_data, dtype=np.float32)
-    window_data, _ = apply_sparsity_transform(window_data, config, feature_names)
+    window_data, _ = apply_sparsity_transform(
+        window_data, config, feature_names, window_backend=window_backend
+    )
     window_labels = np.concatenate(list_of_window_labels)
 
     logger.debug(f"Shape of batch X: {window_data.shape}, Shape of batch y: {window_labels.shape}")
@@ -426,6 +435,15 @@ def get_preprocessed_data(
 @hydra.main(version_base=None, config_path="pkg://fcl_robustness.hydra_config", config_name="main-config")
 def create_windows(config: MainConfig) -> None:
     """Build (or reuse) the window files for the configured scenario."""
+    backend = config.get("window_backend", "legacy")
+    if backend == "gridwaveforms":
+        require_gridwaveforms()
+        slice_episode = gridwaveforms_slicer(config)
+    elif backend == "legacy":
+        slice_episode = create_sliding_windows
+    else:
+        raise ValueError(f"Unknown window backend: {backend}")
+
     start_time = time()
 
     dataset_dir = config.dataset.dataset_directory
@@ -467,7 +485,8 @@ def create_windows(config: MainConfig) -> None:
                 continue
 
             window_data, window_labels = extract_and_label_windows(
-                batch_dfs, batch_ids, labels, config
+                batch_dfs, batch_ids, labels, config,
+                slice_episode=slice_episode, window_backend=backend,
             )
             save_windows_and_labels(window_data, window_labels, config, batch_id=batch_id)
             pbar.update(len(batch_dfs))

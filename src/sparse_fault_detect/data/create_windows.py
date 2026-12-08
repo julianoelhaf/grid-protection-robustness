@@ -215,6 +215,8 @@ def extract_windows_from_dataframe(
     labels_series: pd.Series,
     sample_id: int,
     config: MainConfig,
+    *,
+    slice_episode=create_sliding_windows,
 ) -> Tuple[np.ndarray, pd.DataFrame]:
     """
     Extracts sliding windows and assigns labels for a given DataFrame and label.
@@ -254,7 +256,7 @@ def extract_windows_from_dataframe(
             )
 
     # Create sliding windows from the filtered DataFrame
-    windows = create_sliding_windows(
+    windows = slice_episode(
         dataframe=dataframe,
         labels_series=labels_series,
         config=config,

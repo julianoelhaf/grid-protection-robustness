@@ -60,9 +60,9 @@ jobs:
           python -m pip install --find-links wheelhouse --require-hashes --only-binary=:all: -r "$PARITY_LOCKFILE"
           printf '%s\n' 'filelock==3.32.3 --hash=sha256:7f0ca4bcc0e181c60dbbd8aa9ab5b120ebb99e4e064e83636340056f833a1f09' |
             python -m pip install --require-hashes --no-deps -r /dev/stdin
-          # The installed wheel declares seaborn, which the archived DPSP lock omits.
+          # The archived DPSP lock omits the build tools and the wheel's seaborn dependency.
           if [[ "$PARITY_STUDY" == dpsp ]]; then
-            grep '^seaborn==' requirements.lock |
+            grep -E '^(seaborn|setuptools|wheel)==' requirements.lock |
               python -m pip install --require-hashes --no-deps -r /dev/stdin
           fi
           python -m pip wheel --no-build-isolation --no-deps --wheel-dir dist .
@@ -74,3 +74,8 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tools/window-parity" -k "$PARITY_STUDY"
+          if [[ "$PARITY_STUDY" == dpsp ]]; then
+            python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_window_backend.py" -k dpsp
+          else
+            python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_window_backend.py"
+          fi
