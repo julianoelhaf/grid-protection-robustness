@@ -14,6 +14,7 @@ from gridwaveforms.io.feature_meta import build_channels_descriptor, save_featur
 from gridwaveforms.windows.manifest import feature_hash_from_meta
 
 from grid_protection_stress.inputs import file_sha256
+from grid_protection_stress.stressors import waveform_sha256
 
 
 def load_example(name):
@@ -44,7 +45,7 @@ def partition(tmp_path):
             "sample_id": sample_id,
             "fault_target": fault,
             "line_1_2_b_on": "False" if kind == 2 else "True",
-            "t_evnt_start": (start_tick + recipe.ONSET - 0.25) / recipe.RATE,
+            "t_evnt_start": (start_tick + recipe.ONSET - (1.25 if sample_id == 4 else 0.25)) / recipe.RATE,
             "t_evnt_end": (start_tick + recipe.LAST + (0 if kind == 3 else 32)) / recipe.RATE,
         })
         folds.append({"sample_id": sample_id, "fold": 2 if sample_id < 4 else 1})
@@ -93,7 +94,7 @@ def test_audit_labels_and_sample_clock(partition):
     audit = recipe.audit_episodes(scenarios, folds, labels)
     assert audit.eligible.tolist() == [True, True, False, False] * 2
     assert audit.exclusion_reason.tolist() == ["", "", "out_of_service", "cleared_by_last_decision"] * 2
-    assert audit.scenario.tolist() == ["required_trip", "external_fault"] * 4
+    assert audit.scenario.tolist() == ["required_trip", "external_fault", "external_fault", "required_trip"] * 2
     assert audit.split.tolist() == ["train"] * 4 + ["evaluation"] * 4
     assert audit.time_origin_s.iloc[0] == 0.1
 
@@ -165,12 +166,18 @@ def test_installed_replay_pairs_inputs_and_freezes_calibration(partition, tmp_pa
     plan = json.loads((prepared / "plan.json").read_bytes())
     assert plan["deadline_samples"] == 128
     assert plan["stress"]["gap"] == {"start_sample": 496, "samples": 32}
-    assert [row["onset_sample"] for row in plan["episodes"]] == [512, None, 512, None]
+    assert [row["onset_sample"] for row in plan["episodes"]] == [512, None, 511, None]
+    assert [row["gap_start_sample"] for row in plan["episodes"]] == [496, 496, 495, 496]
     assert [channel["quantity"] for channel in baseline["channels"]] == ["I"] * 3 + ["V"] * 3
     rows = pd.read_csv(first / "episodes.csv")
     assert len(rows) == 16 and len(json.loads((first / "summary.json").read_bytes())) == 16
     fingerprints = rows.groupby(["sample_id", "condition"]).waveform_sha256
     assert fingerprints.size().eq(2).all() and fingerprints.nunique().eq(1).all()
+    offset = demo.ONSET - recipe.ONSET
+    expected_gap = demo.signal("required_trip", 4)[offset:offset + recipe.LAST + 1].copy()
+    expected_gap[495:527] = 0
+    measured = rows.loc[rows.sample_id.eq(4) & rows.condition.eq("measurement_gap")]
+    assert measured.waveform_sha256.eq(waveform_sha256(expected_gap)).all()
 
     waveforms = np.memmap(raw, mode="r+", dtype=np.float32, shape=(len(labels), 128, 48))
     waveforms[labels.sample_id.eq(4).to_numpy()] *= 2

@@ -38,6 +38,7 @@ class Episode:
     scenario: str
     time_origin_s: float
     onset_sample: int | None
+    gap_start_sample: int
 
     @property
     def should_trip(self):
@@ -101,8 +102,12 @@ def read_plan(path):
                 raise ValueError(f"Episode {sample_id} observation does not reach the deadline")
         elif onset is not None:
             raise ValueError(f"Episode {sample_id} should remain restrained and needs no onset")
+        episode_gap = integer(entry.get("gap_start_sample", gap_start),
+                              f"episode {sample_id} gap start", start)
+        if episode_gap + gap_samples - 1 > end:
+            raise ValueError(f"Episode {sample_id} measurement gap extends beyond the observation")
         episodes.append(Episode(sample_id, split, scenario,
-                                number(entry["time_origin_s"], "time_origin_s"), onset))
+                                number(entry["time_origin_s"], "time_origin_s"), onset, episode_gap))
     for split in ("train", "evaluation"):
         if {ep.should_trip for ep in episodes if ep.split == split} != {False, True}:
             raise ValueError(f"The {split} split needs required-trip and restraint episodes")

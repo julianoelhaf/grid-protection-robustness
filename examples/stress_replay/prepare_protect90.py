@@ -108,16 +108,16 @@ def audit_episodes(scenarios, folds, labels):
         raise ValueError("Partition fault lines differ from the scenario CSV")
 
     times = labels.window_start_time.to_numpy(dtype=float).reshape(-1, WINDOWS)
-    ticks = times * RATE
-    first = np.rint(ticks[:, 0])
-    grid = first[:, None] + np.arange(WINDOWS) * STRIDE
-    inception = np.ceil(event_times[:, 0] * RATE)
+    ticks = (times - times[:, :1]) * RATE
+    grid = np.arange(WINDOWS) * STRIDE
+    inception = np.ceil((event_times[:, 0] - times[:, 0]) * RATE)
     if (not np.isfinite(ticks).all() or not np.all(np.abs(ticks - grid) <= 0.1)
-            or not np.all(inception - first == ONSET)):
+            or not np.isin(inception, (ONSET - 1, ONSET)).all()):
         raise ValueError("Partition timestamps or fault inception disagree with the replay sample clock")
 
     table["time_origin_s"] = times[:, 0]
-    table["last_decision_s"] = (first + LAST) / RATE
+    table["onset_sample"] = inception.astype(int)
+    table["last_decision_s"] = times[:, 0] + LAST / RATE
     table["split"] = np.where(table.fold.eq(1), "evaluation", "train")
     table["scenario"] = np.where(own_line, "required_trip", "external_fault")
     table["exclusion_reason"] = np.select(
@@ -142,10 +142,10 @@ def calibrate(table, relay):
     if not np.isfinite(features).all():
         raise ValueError("Calibration encountered nonfinite training measurements")
     decisions = np.arange(WINDOWS) * STRIDE + LENGTH - 1
-    before_onset = decisions < ONSET
+    before_onset = decisions < table.loc[training, "onset_sample"].to_numpy()[:, None]
     amplitude = features[:, :, :3].max(axis=2)
-    pre_max = amplitude[required][:, before_onset].max(axis=1)
-    post_max = amplitude[required][:, ~before_onset].max(axis=1)
+    pre_max = np.where(before_onset[required], amplitude[required], -np.inf).max(axis=1)
+    post_max = np.where(~before_onset[required], amplitude[required], -np.inf).max(axis=1)
     restraint_max = amplitude[~required].max(axis=1)
     candidates = np.unique(np.percentile(amplitude, np.arange(1, 100)))
     candidates = candidates[candidates > 0]
@@ -159,7 +159,7 @@ def calibrate(table, relay):
         return (trip + restraint) / 2, threshold
 
     pickup = float(max(candidates, key=objective))
-    scales = np.median(features[:, before_onset, :], axis=(0, 1))
+    scales = np.median(features[before_onset], axis=0)
     if (scales <= 0).any():
         raise ValueError("Calibration requires positive pre-inception RMS for all six channels")
     return pickup, scales.tolist()
@@ -191,7 +191,8 @@ def prepare(partition, scenario_path, out, *, fold_path=FOLD_FILE, reference=REF
     episodes = [
         {"sample_id": row.sample_id, "split": row.split, "scenario": row.scenario,
          "time_origin_s": row.time_origin_s,
-         "onset_sample": ONSET if row.scenario == "required_trip" else None}
+         "onset_sample": row.onset_sample if row.scenario == "required_trip" else None,
+         "gap_start_sample": row.onset_sample - 16}
         for row in table.loc[table.eligible].itertuples(index=False)
     ]
     plan = {
@@ -212,7 +213,7 @@ def prepare(partition, scenario_path, out, *, fold_path=FOLD_FILE, reference=REF
         "reference_gridwaveforms_revision": GRIDWAVEFORMS_REVISION,
         "input_sha256": digests, "relay": RELAY, "channels": relay.channels,
         "clock": "6.4 kHz recorded grid, episode starts at the first stored window",
-        "onset_sample": ONSET, "last_decision_sample": LAST,
+        "onset_samples": sorted(table.onset_sample.unique().tolist()), "last_decision_sample": LAST,
         "pickup_a": pickup, "noise_channel_scales": scales,
         "counts": {split: counts[split].to_dict() for split in counts.index.levels[0]},
     }

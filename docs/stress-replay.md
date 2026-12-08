@@ -81,7 +81,8 @@ same split. For double-ended line views, the runner groups by `(graph_id, result
 `time_origin_s` is the timestamp at sample zero.
 `onset_sample` is required for `required_trip` episodes. Healthy and
 `external_fault` episodes should remain restrained. The gap start is on the
-same sample clock as the observation. The six noise reference scales follow
+same sample clock as the observation. An episode can override the plan-wide
+gap start with `gap_start_sample`. The six noise reference scales follow
 current-first order, in A for the first three and V for the final three.
 Each stress is created once per episode and shared by both algorithms.
 

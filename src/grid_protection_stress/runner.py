@@ -67,7 +67,9 @@ def run(plan_path, out):
         if episode.split != "evaluation":
             continue
         signal = recordings.signal(episode)
-        for condition, stressed in stressed_signals(signal, episode.sample_id, plan):
+        for condition, stressed in stressed_signals(
+            signal, episode.sample_id, plan, gap_start_sample=episode.gap_start_sample
+        ):
             fingerprint = waveform_sha256(stressed)
             for algorithm in algorithms:
                 trip = first_trip(algorithm, recordings.windows(stressed))
