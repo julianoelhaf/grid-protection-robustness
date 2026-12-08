@@ -40,6 +40,8 @@ The [GridWaveforms comparison guide](docs/reproduce.md#compare-the-gridwaveforms
 shows how to install the pinned GridWaveforms backend for new runs and verify it against
 the published benchmark inputs.
 
+Try the [causal stress replay demo](docs/stress-replay.md) to compare a current-pickup relay and a learned detector under three measurement stresses. The demo uses synthetic GridWaveforms recordings.
+
 ## Cite
 
 Cite the relevant benchmark paper, the [PROTECT-90 dataset on Zenodo](https://doi.org/10.5281/zenodo.21109169), and the [PROTECT-90 preprint accepted at IEEE PES ISGT Europe 2026](https://arxiv.org/abs/2606.24298).
