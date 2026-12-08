@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .window_backend import add_backend_option
+from .window_backend import add_backend_option, resolve_backend
 
 
 def main():
@@ -43,6 +43,11 @@ def main():
     from .run_matrix import smoke_checks
     from .summarize import summarize as aggregate
 
+    if args.command in ("smoke", "prepare"):
+        try:
+            args.window_backend = resolve_backend(args.run / "run.json", args.window_backend)
+        except ValueError as exc:
+            parser.exit(1, f"{exc}\n")
     if args.command == "smoke":
         with claim(args.run, "smoke", wait=True):
             cache = execution.prepare_case_inputs(

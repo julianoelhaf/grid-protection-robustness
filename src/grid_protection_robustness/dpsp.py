@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 
 from .jobs import claim, publish_json, read_json
 from .waveforms import digest
-from .window_backend import add_backend_option, backend_binding
+from .window_backend import add_backend_option, backend_binding, resolve_backend
 
 PROTOCOL = Path(__file__).with_name("dpsp_protocol")
 SUFFIX = "hv_double_line_90kv_0.05_0.005_9022.npz"
@@ -104,8 +104,9 @@ def reclaim_staging(parent, prefix):
             shutil.rmtree(path)
 
 
-def prepare(run, data, condition, smoke=False, window_backend="legacy"):
+def prepare(run, data, condition, smoke=False, window_backend=None):
     tag = condition["tag"]
+    window_backend = resolve_backend(run / "dpsp-run.json", window_backend)
     run_sha = bind(run, smoke, window_backend)
     destination = windows(run, condition)
     with claim(run, f"prepare-{tag}", wait=True):

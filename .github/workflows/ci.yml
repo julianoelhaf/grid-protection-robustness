@@ -66,9 +66,9 @@ jobs:
               python -m pip install --require-hashes --no-deps -r /dev/stdin
           fi
           python -m pip wheel --no-build-isolation --no-deps --wheel-dir dist .
-          python -m pip wheel --no-build-isolation --no-deps --wheel-dir dist \
-            'gridwaveforms @ git+https://github.com/julianoelhaf/GridWaveforms.git@c20d6a3b56666690f7880e6a5a3c3097bc0349e3'
           python -m pip install --no-index --no-deps dist/*.whl
+          python -m pip install --no-build-isolation --no-deps \
+            'gridwaveforms @ git+https://github.com/julianoelhaf/GridWaveforms.git@c20d6a3b56666690f7880e6a5a3c3097bc0349e3'
           python -m pip check
       - name: Compare published benchmark inputs
         run: |

@@ -86,6 +86,7 @@ def test_installed_eusipco_smoke_verifies_evidence_and_rejects_tampering(
     monkeypatch.setattr(sys, "argv", [
         "grid-protection-robustness", "eusipco", "smoke",
         "--data", str(data), "--sample-dir", str(samples), "--run", str(run), "--jobs", "1",
+        "--window-backend", "legacy",
     ])
     invoke()
 

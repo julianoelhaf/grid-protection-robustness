@@ -17,7 +17,7 @@ from .run_matrix import (
     LABEL_FILE, PROTOCOL, RATE, REFERENCE, WAVEFORM_FILE, fit_case, prepare, relay_buses,
 )
 from .waveforms import digest
-from .window_backend import backend_binding
+from .window_backend import backend_binding, resolve_backend
 
 
 def matrix():
@@ -118,7 +118,8 @@ def check_prepared(cache, window, run_id, manifest):
     return recorded
 
 
-def prepare_case_inputs(root, data, window, smoke=False, sample_dir=None, window_backend="legacy"):
+def prepare_case_inputs(root, data, window, smoke=False, sample_dir=None, window_backend=None):
+    window_backend = resolve_backend(root / "run.json", window_backend)
     with claim(root, f"prepare-{window}", wait=True):
         run_id = bind_run(root, "smoke" if smoke else "matrix", window_backend)
         base = root / ("smoke-cache" if smoke else "cache")

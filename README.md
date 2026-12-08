@@ -37,7 +37,8 @@ grid-protection-robustness "$STUDY" smoke --data /path/to/protect90 --run "/path
 
 Use the guide for full runs on Slurm or to verify the evidence without retraining.
 The [GridWaveforms comparison guide](docs/reproduce.md#compare-the-gridwaveforms-slicing-backend)
-describes the optional slicer and the checks against published benchmark inputs.
+shows how to install the pinned GridWaveforms backend for new runs and verify it against
+the published benchmark inputs.
 
 ## Cite
 

@@ -1,4 +1,4 @@
-"""Opt-in GridWaveforms slicing for the historical PROTECT-90 protocols."""
+"""Resolve the window backend for the historical PROTECT-90 protocols."""
 
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
@@ -11,10 +11,14 @@ from .jobs import read_json
 GRIDWAVEFORMS_REVISION = "c20d6a3b56666690f7880e6a5a3c3097bc0349e3"
 GRIDWAVEFORMS_URL = "https://github.com/julianoelhaf/GridWaveforms.git"
 GRIDWAVEFORMS_REQUIREMENT = f"gridwaveforms @ git+{GRIDWAVEFORMS_URL}@{GRIDWAVEFORMS_REVISION}"
+BACKENDS = ("legacy", "gridwaveforms")
 
 
 def add_backend_option(parser):
-    parser.add_argument("--window-backend", choices=("legacy", "gridwaveforms"), default="legacy")
+    parser.add_argument(
+        "--window-backend", choices=BACKENDS,
+        help="GridWaveforms for a new run, or the backend recorded for an existing run.",
+    )
 
 
 def require_gridwaveforms():
@@ -30,17 +34,32 @@ def require_gridwaveforms():
     raise ValueError(f"Install the pinned window backend: pip install '{GRIDWAVEFORMS_REQUIREMENT}'")
 
 
-def backend_binding(manifest, requested):
-    """Keep the original legacy manifest keys and infer the backend when reading a run."""
-    stored = read_json(manifest).get("window_backend") if manifest.exists() else None
-    if requested is None:
-        requested = "legacy" if stored is None else stored["name"]
-    if requested == "legacy":
-        return {}
-    if requested != "gridwaveforms":
+def resolve_backend(manifest, requested=None):
+    """Choose GridWaveforms for new runs and preserve the backend of bound runs."""
+    if requested is not None and requested not in BACKENDS:
         raise ValueError(f"Unknown window backend: {requested}")
-    require_gridwaveforms()
-    return {"window_backend": {"name": requested, "revision": GRIDWAVEFORMS_REVISION}}
+    if manifest.exists():
+        stored = read_json(manifest).get("window_backend", {"name": "legacy"})
+        backend = stored.get("name")
+        if backend not in BACKENDS:
+            raise ValueError(f"Unknown recorded window backend in {manifest}: {backend}")
+        if requested is not None and requested != backend:
+            raise ValueError(f"Run is bound to the {backend} window backend. Use a fresh run directory to select {requested}.")
+        if backend == "gridwaveforms" and stored.get("revision") != GRIDWAVEFORMS_REVISION:
+            raise ValueError(f"Use the original benchmark wheel and GridWaveforms revision for {manifest}")
+    else:
+        backend = requested or "gridwaveforms"
+    if backend == "gridwaveforms":
+        require_gridwaveforms()
+    return backend
+
+
+def backend_binding(manifest, requested):
+    """Legacy manifests retain their original format."""
+    backend = resolve_backend(manifest, requested)
+    if backend == "legacy":
+        return {}
+    return {"window_backend": {"name": backend, "revision": GRIDWAVEFORMS_REVISION}}
 
 
 def gridwaveforms_slicer(config):
