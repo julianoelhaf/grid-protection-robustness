@@ -180,6 +180,7 @@ def test_changing_evaluation_waveforms_does_not_change_fitted_parameters(demo, t
     ("split", "occurs more than once"),
     ("relay", "Unknown cubicle"),
     ("deadline", "does not reach the deadline"),
+    ("sample_rate", "sampling frequencies differ"),
     ("schedule", "ambiguous or incomplete window schedule"),
     ("overlap", "Conflicting overlapping samples"),
 ])
@@ -194,6 +195,8 @@ def test_invalid_inputs_cannot_publish_a_report(demo, tmp_path, issue, message):
         plan["relay"] = "missing"
     elif issue == "deadline":
         plan["deadline_samples"] = 2000
+    elif issue == "sample_rate":
+        plan["sampling_frequency_hz"] = 3200
     elif issue == "schedule":
         path = copy / "y_demo.parquet"
         labels = pd.read_parquet(path)
@@ -328,3 +331,43 @@ def test_waveform_changed_during_replay_prevents_report(demo, tmp_path, monkeypa
     assert file_sha256(raw) != original_digest
     assert not report.exists()
     assert not list(tmp_path.glob(".stress-replay-*"))
+
+
+@pytest.mark.parametrize("plan_rate", [6400, 3200], ids=["matches-grid", "wrong-grid"])
+def test_sliding_partition_without_recorded_sample_rate(demo, tmp_path, plan_rate):
+    inputs = tmp_path / "historical"
+    shutil.copytree(demo.parent, inputs)
+    manifest_path = inputs / "X_demo.raw.manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    del manifest["config_fingerprint"]["sampling_frequency"]
+    manifest_path.write_text(json.dumps(manifest))
+    plan_path = inputs / "plan.json"
+    plan = json.loads(plan_path.read_bytes())
+    plan["sampling_frequency_hz"] = plan_rate
+    plan_path.write_text(json.dumps(plan))
+
+    report = tmp_path / "report"
+    result = replay(plan_path, report, check=False)
+    if plan_rate == 6400:
+        assert result.returncode == 0, result.stderr
+        assert len(pd.read_csv(report / "episodes.csv")) == 48
+    else:
+        assert result.returncode == 1
+        assert "ambiguous or incomplete window schedule" in result.stderr
+        assert not report.exists()
+
+
+def test_symlinked_waveform_keeps_sidecars_next_to_link(demo, tmp_path):
+    inputs = tmp_path / "partition"
+    shutil.copytree(demo.parent, inputs)
+    raw = inputs / "X_demo.raw"
+    shared = tmp_path / "shared-waveform.bin"
+    raw.rename(shared)
+    raw.symlink_to(shared)
+    assert validate_window_set(raw) == []
+
+    report = tmp_path / "report"
+    replay(inputs / "plan.json", report)
+    manifest = json.loads((report / "manifest.json").read_bytes())
+    assert manifest["partition_sha256"]["x"] == file_sha256(shared)
+    assert len(pd.read_csv(report / "episodes.csv")) == 48

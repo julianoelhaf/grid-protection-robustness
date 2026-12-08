@@ -28,6 +28,9 @@ phase voltages in V. Labels provide `sample_id`, consecutive zero-based
 for all plan episodes. Repeated samples in overlapping windows must agree.
 Keep the waveform and its sidecars unchanged during replay. The runner checks
 their checksums again before publishing the report.
+If a historical sliding partition omits its sample rate, replay validates the
+timestamps using the rate in the plan. A waveform symlink can point to shared
+storage while its sidecars remain beside the link.
 
 Use the generated plan as a template. It declares the relay, sample rate, stride,
 inclusive observation bounds, deadline in samples, pickup in A RMS, and the

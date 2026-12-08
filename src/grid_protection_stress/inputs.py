@@ -109,7 +109,7 @@ def read_plan(path):
 
     return Plan(
         source_bytes,
-        (path.parent / text(data["partition"], "partition")).resolve(),
+        (path.parent / text(data["partition"], "partition")).absolute(),
         text(data["relay"], "relay"),
         integer(data["sampling_frequency_hz"], "sampling_frequency_hz", 1),
         integer(data["stride_samples"], "stride_samples", 1),
@@ -150,7 +150,8 @@ class Recordings:
         self.plan = plan
         self.window_samples = self.relay.x.shape[1]
         timing = windows.timing
-        if timing["sampling_frequency_hz"] != plan.sampling_frequency_hz:
+        recorded_rate = timing["sampling_frequency_hz"]
+        if recorded_rate is not None and recorded_rate != plan.sampling_frequency_hz:
             raise ValueError("Partition and plan sampling frequencies differ")
         if timing.get("mode") == "onset_anchored" or (
             timing.get("step_samples") is not None and timing["step_samples"] != plan.stride_samples
