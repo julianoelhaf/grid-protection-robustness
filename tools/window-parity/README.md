@@ -9,17 +9,20 @@ The adapter converts each benchmark's historical width and stride to whole-sampl
 starts at the first included row. It uses recorded timestamps at both crop edges. A dedicated
 fixture checks that fitted-grid cropping shifts the first window on a six-decimal time base.
 
-The **GridWaveforms parity** CI job installs both wheels in a separate Python 3.12 environment
-using the public GridWaveforms commit pinned in the workflow. From an equivalent environment, run
-the suite from outside the checkout:
+The **GridWaveforms parity** CI jobs install both wheels in separate Python 3.12.12 environments,
+one per archived benchmark lockfile. Both use the public GridWaveforms commit pinned in the
+workflow. Run the corresponding suite from outside the checkout in an equivalent environment.
 
 ```bash
-python -m pytest --import-mode=importlib /path/to/checkout/tools/window-parity
+python -m pytest --import-mode=importlib /path/to/checkout/tools/window-parity -k eusipco
+python -m pytest --import-mode=importlib /path/to/checkout/tools/window-parity -k dpsp
 ```
 
 The tests cover all five EUSIPCO durations and 29 DPSP preparation conditions. They compare source
-rows, channel order, waveform values and dtypes, emitted labels, and fold membership. They require
-no dataset download or GPU.
+rows, channel order, waveform values and dtypes, and emitted labels. The cache tests run each
+installed preparer, reopen the published file formats, and verify episode-to-waveform alignment
+and all five folds. The DPSP reader is exercised for classification and inception-only localization.
+The suite requires no dataset download or GPU.
 
 Changing either benchmark default requires a separate run against the public PROTECT-90 release.
 For EUSIPCO, compare the consumed arrays and ordered metadata, including source waveform hashes
