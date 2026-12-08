@@ -26,6 +26,8 @@ Parquet labels. The chosen relay must have three phase currents in A and three
 phase voltages in V. Labels provide `sample_id`, consecutive zero-based
 `window_idx`, and `window_start_time` in seconds. Use a fixed sliding schedule
 for all plan episodes. Repeated samples in overlapping windows must agree.
+Keep the waveform and its sidecars unchanged during replay. The runner checks
+their checksums again before publishing the report.
 
 Use the generated plan as a template. It declares the relay, sample rate, stride,
 inclusive observation bounds, deadline in samples, pickup in A RMS, and the

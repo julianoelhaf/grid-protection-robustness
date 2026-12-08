@@ -108,6 +108,7 @@ def run(plan_path, out):
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
+        recordings.verify_input_files()
         if out.exists() or out.is_symlink():
             raise ValueError(f"Choose a new report directory: {out}")
         staging.rename(out)

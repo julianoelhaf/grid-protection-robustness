@@ -290,3 +290,41 @@ def test_grouped_partition_requires_consistent_parent_ids(demo, tmp_path, issue,
     assert result.returncode == 1
     assert error in result.stderr
     assert not report.exists()
+
+
+@pytest.mark.parametrize("stable_stat", [False, True], ids=["changed-file-state", "changed-bytes-only"])
+def test_waveform_changed_during_replay_prevents_report(demo, tmp_path, monkeypatch, stable_stat):
+    inputs = tmp_path / "mutable-waveform"
+    shutil.copytree(demo.parent, inputs)
+    plan_path = inputs / "plan.json"
+    raw = inputs / "X_demo.raw"
+    if stable_stat:
+        original_stat = raw.stat()
+        stat = Path.stat
+
+        def preserve_original_stat(path, **kwargs):
+            return original_stat if path == raw else stat(path, **kwargs)
+
+        # Exercise the checksum check even when the file metadata appears unchanged.
+        monkeypatch.setattr(Path, "stat", preserve_original_stat)
+    original_digest = file_sha256(raw)
+    labels = pd.read_parquet(inputs / "y_demo.parquet")
+    held_out_trip = labels.sample_id.eq(116).to_numpy()
+    original_fit = runner.fit_algorithms
+
+    def change_waveform_after_hashing(recordings, plan):
+        assert recordings.input_digests["x"] == original_digest
+        algorithms = original_fit(recordings, plan)
+        waveforms = np.memmap(raw, mode="r+", dtype=np.float32, shape=(len(labels), 128, 6))
+        # Change every overlapping copy of the held-out relay currents consistently.
+        waveforms[held_out_trip, :, :3] = 0
+        waveforms.flush()
+        return algorithms
+
+    monkeypatch.setattr(runner, "fit_algorithms", change_waveform_after_hashing)
+    report = tmp_path / "report"
+    with pytest.raises(ValueError, match=r"Input partition changed during replay: .*X_demo\.raw"):
+        runner.run(plan_path, report)
+    assert file_sha256(raw) != original_digest
+    assert not report.exists()
+    assert not list(tmp_path.glob(".stress-replay-*"))

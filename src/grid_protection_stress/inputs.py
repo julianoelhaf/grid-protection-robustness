@@ -124,6 +124,11 @@ def file_sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def file_state(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 class Recordings:
     """A read-only window partition and its validated, common decision schedule."""
 
@@ -138,6 +143,8 @@ class Recordings:
 
         files = (find_window_files(plan.partition) if plan.partition.is_dir()
                  else sidecars_for(plan.partition))
+        self._source_files = files
+        self._source_states = {name: file_state(path) for name, path in files.items()}
         windows = open_windows(files["x"])
         self.relay = windows.relay(plan.relay, order="current-first")
         self.plan = plan
@@ -194,6 +201,25 @@ class Recordings:
                 raise ValueError(f"Episode {episode.sample_id} has an ambiguous or incomplete window schedule")
             self.indices[episode.sample_id] = rows.index.to_numpy()
         self.input_digests = {name: file_sha256(path) for name, path in files.items()}
+        self._check_file_states()
+
+    def _check_file_states(self):
+        for name, path in self._source_files.items():
+            try:
+                unchanged = file_state(path) == self._source_states[name]
+            except FileNotFoundError:
+                unchanged = False
+            if not unchanged:
+                raise ValueError(f"Input partition changed during replay: {path}")
+
+    def verify_input_files(self):
+        """Check the partition again after its last read and before publishing evidence."""
+        self._check_file_states()
+        # Shared mmap writes can change bytes without advancing a file timestamp.
+        for name, path in self._source_files.items():
+            if file_sha256(path) != self.input_digests[name]:
+                raise ValueError(f"Input partition changed during replay: {path}")
+        self._check_file_states()
 
     def signal(self, episode):
         origin = self.plan.observation_start_sample
