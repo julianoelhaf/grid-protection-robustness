@@ -22,6 +22,7 @@ gridwaveforms = ["gridwaveforms @ git+https://github.com/julianoelhaf/GridWavefo
 
 [project.scripts]
 grid-protection-robustness = "grid_protection_robustness.cli:main"
+grid-protection-stress = "grid_protection_stress.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

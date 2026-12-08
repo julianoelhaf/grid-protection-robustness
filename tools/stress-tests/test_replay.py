@@ -1,0 +1,210 @@
+"""Installed stress-replay regressions using a generated GridWaveforms partition."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from grid_protection_stress.algorithms import CurrentPickup, first_trip
+from grid_protection_stress.checks import score_trip
+from grid_protection_stress.inputs import Recordings, file_sha256, read_plan
+from grid_protection_stress.stressors import stressed_signals, waveform_sha256
+from gridwaveforms.contract_check import validate_window_set
+
+
+DEMO = Path(__file__).resolve().parents[2] / "examples" / "stress_replay" / "make_demo.py"
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    work = tmp_path_factory.mktemp("demo")
+    subprocess.run([sys.executable, DEMO, work / "inputs"], cwd=work, check=True)
+    return work / "inputs" / "plan.json"
+
+
+def test_demo_conforms_to_gridwaveforms_contract(demo):
+    partition = demo.parent / json.loads(demo.read_text())["partition"]
+    assert validate_window_set(partition) == []
+
+
+def replay(plan, out, *, check=True):
+    return subprocess.run(
+        [Path(sys.executable).with_name("grid-protection-stress"), "replay",
+         "--plan", plan, "--out", out],
+        cwd=out.parent, check=check, capture_output=True, text=True,
+    )
+
+
+@pytest.mark.parametrize(("should_trip", "trip", "correctness", "timing", "reason"), [
+    (True, 105, "pass", "pass", "on_time"),
+    (True, 120, "pass", "pass", "on_time"),
+    (True, 121, "pass", "fail", "late_trip"),
+    (True, None, "fail", "fail", "missed_trip"),
+    (True, 99, "fail", "fail", "premature_trip"),
+    (False, None, "pass", "not_applicable", "restraint_episode"),
+    (False, 105, "fail", "not_applicable", "restraint_episode"),
+])
+def test_trip_boundaries(should_trip, trip, correctness, timing, reason):
+    verdict = score_trip(SimpleNamespace(should_trip=should_trip, onset_sample=100), trip,
+                         SimpleNamespace(deadline_samples=20, sampling_frequency_hz=1000))
+    assert verdict["trip_correctness"] == correctness
+    assert verdict["decision_timing"] == timing
+    assert verdict["decision_timing_reason"] == reason
+    assert verdict["latency_ms"] == (trip - 100 if should_trip and trip is not None else None)
+    if not should_trip and trip is not None:
+        assert verdict["trip_correctness_reason"] == "false_trip"
+
+
+def test_replay_is_causal_and_resets_the_adapter(demo):
+    plan = read_plan(demo)
+    recordings = Recordings(plan)
+    episode = next(ep for ep in plan.episodes if ep.split == "evaluation" and ep.should_trip)
+    signal = recordings.signal(episode)
+    instant = int(recordings.decisions[12])
+    future = signal.copy()
+    future[instant + 1:] += 10_000
+    relay = CurrentPickup(plan.pickup_a)
+    for (tick, original), (other_tick, changed) in zip(
+        recordings.windows(signal), recordings.windows(future), strict=True
+    ):
+        assert tick == other_tick
+        if tick > instant:
+            break
+        np.testing.assert_array_equal(original, changed)
+        assert relay.decide(original) == relay.decide(changed)
+
+    class Stateful:
+        def reset_episode(self):
+            self.seen = 0
+
+        def decide(self, window):
+            assert not window.flags.writeable
+            self.seen += 1
+            return self.seen == 2
+
+    tracker = Stateful()
+    for _, stressed in stressed_signals(signal, episode.sample_id, plan):
+        assert first_trip(tracker, recordings.windows(stressed)) == recordings.decisions[1]
+
+
+def test_episode_stress_has_consistent_samples_and_a_repeatable_seed(demo):
+    plan = read_plan(demo)
+    recordings = Recordings(plan)
+    episode = plan.episodes[0]
+    signal = recordings.signal(episode)
+    variants = dict(stressed_signals(signal, episode.sample_id, plan))
+    np.testing.assert_array_equal(variants["clean"], signal)
+    assert not variants["clean"].flags.writeable
+    assert not variants["l1_current_dropout"][:, 0].any()
+    np.testing.assert_array_equal(variants["l1_current_dropout"][:, 1:], signal[:, 1:])
+    start = plan.gap_start_sample
+    stop = start + plan.gap_samples
+    gap = variants["measurement_gap"]
+    assert not gap[start:stop].any()
+    np.testing.assert_array_equal(gap[:start], signal[:start])
+    np.testing.assert_array_equal(gap[stop:], signal[stop:])
+    assert start % plan.stride_samples != 0
+    crossings = 0
+    for (tick, clean_window), (_, gap_window) in zip(recordings.windows(signal),
+                                                     recordings.windows(gap), strict=True):
+        indices = np.arange(tick - recordings.window_samples + 1, tick + 1)
+        if ((indices >= start) & (indices < stop)).any():
+            crossings += 1
+        expected = clean_window.copy()
+        expected[(indices >= start) & (indices < stop)] = 0
+        np.testing.assert_array_equal(gap_window, expected)
+    assert crossings > 1
+
+    repeat = dict(stressed_signals(signal, episode.sample_id, plan))
+    np.testing.assert_array_equal(variants["additive_noise"], repeat["additive_noise"])
+    assert waveform_sha256(variants["additive_noise"]) != waveform_sha256(signal)
+    different_id = dict(stressed_signals(signal, episode.sample_id + 1, plan))
+    assert waveform_sha256(variants["additive_noise"]) != waveform_sha256(different_id["additive_noise"])
+
+
+def test_installed_replay_pairs_both_tasks_and_detects_pickup_failure(demo, tmp_path):
+    original_files = {p.name: file_sha256(p) for p in demo.parent.iterdir()}
+    first, repeat = tmp_path / "report", tmp_path / "repeat"
+    replay(demo, first)
+    replay(demo, repeat)
+    rows = pd.read_csv(first / "episodes.csv")
+    summary = json.loads((first / "summary.json").read_text())
+    assert len(rows) == 48
+    assert len(summary) == 16
+    assert all(row["episodes"] == 6 for row in summary)
+    assert set(rows["algorithm"]) == {"current_pickup", "learned_detector"}
+    assert set(rows["condition"]) == {"clean", "l1_current_dropout", "measurement_gap", "additive_noise"}
+    paired = rows.groupby(["sample_id", "condition"])["waveform_sha256"]
+    assert paired.size().eq(2).all() and paired.nunique().eq(1).all()
+    required = rows[(rows.algorithm == "current_pickup") & (rows.scenario == "required_trip")]
+    assert required[required.condition.eq("clean")].decision_timing.eq("pass").all()
+    assert required[required.condition.eq("l1_current_dropout")].trip_correctness_reason.eq("missed_trip").all()
+    assert rows[rows.scenario.ne("required_trip")].decision_timing.eq("not_applicable").all()
+    for filename in ("manifest.json", "episodes.csv", "summary.json"):
+        assert (first / filename).read_bytes() == (repeat / filename).read_bytes()
+    assert {p.name: file_sha256(p) for p in demo.parent.iterdir()} == original_files
+    result = replay(demo, first, check=False)
+    assert result.returncode == 1 and "new report directory" in result.stderr
+
+
+def test_changing_evaluation_waveforms_does_not_change_fitted_parameters(demo, tmp_path):
+    copy = tmp_path / "changed-input"
+    shutil.copytree(demo.parent, copy)
+    labels = pd.read_parquet(copy / "y_demo.parquet")
+    plan = read_plan(copy / "plan.json")
+    target = next(ep for ep in plan.episodes if ep.split == "evaluation")
+    waveform = np.memmap(plan.partition, mode="r+", dtype=np.float32,
+                         shape=(len(labels), 128, 6))
+    waveform[labels.sample_id.eq(target.sample_id).to_numpy()] *= 2
+    waveform.flush()
+    del waveform
+
+    control, changed = tmp_path / "control", tmp_path / "changed"
+    replay(demo, control)
+    replay(copy / "plan.json", changed)
+    baseline = json.loads((control / "manifest.json").read_text())
+    trial = json.loads((changed / "manifest.json").read_text())
+    assert baseline["partition_sha256"]["x"] != trial["partition_sha256"]["x"]
+    assert baseline["algorithms"]["learned_detector"] == trial["algorithms"]["learned_detector"]
+
+
+@pytest.mark.parametrize(("issue", "message"), [
+    ("split", "occurs more than once"),
+    ("relay", "Unknown cubicle"),
+    ("deadline", "does not reach the deadline"),
+    ("schedule", "ambiguous or incomplete window schedule"),
+    ("overlap", "Conflicting overlapping samples"),
+])
+def test_invalid_inputs_cannot_publish_a_report(demo, tmp_path, issue, message):
+    copy = tmp_path / "input"
+    shutil.copytree(demo.parent, copy)
+    plan_path = copy / "plan.json"
+    plan = json.loads(plan_path.read_text())
+    if issue == "split":
+        plan["episodes"].append({**plan["episodes"][0], "split": "evaluation"})
+    elif issue == "relay":
+        plan["relay"] = "missing"
+    elif issue == "deadline":
+        plan["deadline_samples"] = 2000
+    elif issue == "schedule":
+        path = copy / "y_demo.parquet"
+        labels = pd.read_parquet(path)
+        labels.loc[1, "window_start_time"] += 0.00006
+        labels.to_parquet(path, index=False)
+    elif issue == "overlap":
+        waveform = np.memmap(copy / "X_demo.raw", mode="r+", dtype=np.float32)
+        waveform[128 * 6] += 1
+        waveform.flush()
+        del waveform
+    plan_path.write_text(json.dumps(plan))
+    report = tmp_path / "report"
+    result = replay(plan_path, report, check=False)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert not report.exists()
