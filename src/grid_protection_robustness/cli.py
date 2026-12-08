@@ -2,6 +2,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from .window_backend import add_backend_option
+
 
 def main():
     if sys.argv[1:2] == ["dpsp"]:
@@ -30,6 +32,7 @@ def main():
         command.add_argument("--run", type=Path, required=True)
     for command in (smoke, prepare):
         command.add_argument("--data", type=Path, required=True)
+        add_backend_option(command)
     args = parser.parse_args()
     if getattr(args, "jobs", 1) < 1:
         parser.error("--jobs must be positive")
@@ -42,12 +45,16 @@ def main():
 
     if args.command == "smoke":
         with claim(args.run, "smoke", wait=True):
-            cache = execution.prepare_case_inputs(args.run, args.data, 20, True, args.sample_dir)
+            cache = execution.prepare_case_inputs(
+                args.run, args.data, 20, True, args.sample_dir, args.window_backend
+            )
             smoke_checks(cache)
             for case_id in (44, 62, 68, 86):
                 execution.run_case(args.run, case_id, args.jobs, smoke=True)
     elif args.command == "prepare":
-        execution.prepare_case_inputs(args.run, args.data, args.window_ms)
+        execution.prepare_case_inputs(
+            args.run, args.data, args.window_ms, window_backend=args.window_backend
+        )
     elif args.command == "case":
         execution.run_case(args.run, args.case, args.jobs)
     elif args.command == "repair-case":

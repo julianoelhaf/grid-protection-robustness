@@ -18,6 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dpsp = ["tabulate"]
+gridwaveforms = ["gridwaveforms @ git+https://github.com/julianoelhaf/GridWaveforms.git@c20d6a3b56666690f7880e6a5a3c3097bc0349e3"]
 
 [project.scripts]
 grid-protection-robustness = "grid_protection_robustness.cli:main"

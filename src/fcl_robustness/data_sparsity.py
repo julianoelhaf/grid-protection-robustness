@@ -15,6 +15,7 @@ import numpy as np
 
 from fcl_robustness.config import MainConfig
 from fcl_robustness.constants import BUS_TO_RELAY_MAPPING
+from grid_protection_robustness.window_backend import gridwaveforms_channels
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,8 @@ def sparsity_tag(config: MainConfig) -> str:
 
 
 def apply_voltage_only_mask(
-    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None
+    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None,
+    *, select=channel_indices,
 ) -> np.ndarray:
     """
     Zero all voltage channels across all relays if ``voltage_loss`` is set.
@@ -111,7 +113,7 @@ def apply_voltage_only_mask(
             )
             return reshaped_data
 
-        voltage_indices = channel_indices(feature_names, "vol")
+        voltage_indices = select(feature_names, "vol")
         reshaped_data[:, :, voltage_indices] = 0
 
         logger.debug(
@@ -124,7 +126,8 @@ def apply_voltage_only_mask(
 
 
 def apply_current_only_mask(
-    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None
+    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None,
+    *, select=channel_indices,
 ) -> np.ndarray:
     """
     Zero all current channels across all relays if ``current_loss`` is set.
@@ -139,7 +142,7 @@ def apply_current_only_mask(
             )
             return reshaped_data
 
-        current_indices = channel_indices(feature_names, "cur")
+        current_indices = select(feature_names, "cur")
         reshaped_data[:, :, current_indices] = 0
 
         logger.debug(
@@ -310,7 +313,8 @@ def simulate_bus_failure(reshaped_data: np.ndarray, config: MainConfig) -> np.nd
 
 
 def simulate_phase_failure(
-    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None
+    reshaped_data: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None,
+    *, select=channel_indices,
 ) -> np.ndarray:
     """
     Zero the channels of one phase at every relay.
@@ -332,14 +336,14 @@ def simulate_phase_failure(
         raise ValueError(f"Invalid phase ID: {phase_failure_id}. Must be in ['A', 'B', 'C']")
 
     if config.data_sparsity.voltage_loss:
-        voltage_indices = channel_indices(feature_names, "vol", phase_failure_id)
+        voltage_indices = select(feature_names, "vol", phase_failure_id)
         reshaped_data[:, :, voltage_indices] = 0
         logger.debug(
             f"Simulated voltage failure of phase {phase_failure_id}: Set {len(voltage_indices)} voltage channels to zero."
         )
 
     if config.data_sparsity.current_loss:
-        current_indices = channel_indices(feature_names, "cur", phase_failure_id)
+        current_indices = select(feature_names, "cur", phase_failure_id)
         reshaped_data[:, :, current_indices] = 0
         logger.debug(
             f"Simulated current failure of phase {phase_failure_id}: Set {len(current_indices)} current channels to zero."
@@ -354,7 +358,8 @@ def simulate_phase_failure(
 
 
 def apply_sparsity_transform(
-    windows: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None
+    windows: np.ndarray, config: MainConfig, feature_names: Optional[Sequence[str]] = None,
+    *, window_backend="legacy",
 ) -> Tuple[np.ndarray, Tuple[int, int, int]]:
     """
     Apply all configured sparsity scenarios and flatten the windows.
@@ -372,6 +377,10 @@ def apply_sparsity_transform(
     logger.debug(f"Original zeroed out ratio: {original_zero_ratio:.2%}")
 
     reshaped_data = windows.copy()
+    shared = window_backend == "gridwaveforms"
+    if shared and feature_names is None:
+        raise ChannelLayoutError("GridWaveforms selection requires recorded channel names")
+    select = gridwaveforms_channels if shared else channel_indices
 
     logger.info(f"Data sparsity scenario: {sparsity_tag(config)}")
 
@@ -379,18 +388,28 @@ def apply_sparsity_transform(
         # Order matters: downsampling first, then channel masks, relay/bus failures,
         # temporal zeroing and finally the phase-specific failure.
         reshaped_data = downsample_data(reshaped_data, config)
-        reshaped_data = apply_voltage_only_mask(reshaped_data, config, feature_names)
-        reshaped_data = apply_current_only_mask(reshaped_data, config, feature_names)
-        reshaped_data = simulate_protective_relay_failure(reshaped_data, config)
-        reshaped_data = simulate_bus_failure(reshaped_data, config)
+        reshaped_data = apply_voltage_only_mask(reshaped_data, config, feature_names, select=select)
+        reshaped_data = apply_current_only_mask(reshaped_data, config, feature_names, select=select)
+        if shared:
+            for relay in config.data_sparsity.relay_failure_ids:
+                if relay:
+                    reshaped_data[..., select(feature_names, relay=relay)] = 0
+            bus = config.data_sparsity.bus_failure_id
+            if bus:
+                reshaped_data[..., select(feature_names, bus=bus)] = 0
+        else:
+            reshaped_data = simulate_protective_relay_failure(reshaped_data, config)
+            reshaped_data = simulate_bus_failure(reshaped_data, config)
         reshaped_data = apply_block_zeroing_across_timesteps(reshaped_data, config)
-        reshaped_data = simulate_phase_failure(reshaped_data, config, feature_names)
+        reshaped_data = simulate_phase_failure(reshaped_data, config, feature_names, select=select)
 
         n_samples, n_timesteps, n_features = reshaped_data.shape
         new_shape = (n_samples, n_timesteps, n_features)
         reshaped_data = reshaped_data.reshape(n_samples, n_timesteps * n_features)
 
     except ValueError as e:
+        if shared:
+            raise
         logger.error(f"Invalid data sparsity configuration: {e}")
         return np.array([]), (0, 0, 0)
 

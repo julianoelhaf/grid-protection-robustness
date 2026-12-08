@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 
 from .jobs import claim, publish_json, read_json
 from .waveforms import digest
+from .window_backend import add_backend_option, backend_binding
 
 PROTOCOL = Path(__file__).with_name("dpsp_protocol")
 SUFFIX = "hv_double_line_90kv_0.05_0.005_9022.npz"
@@ -28,7 +29,7 @@ def protocol(name):
     return read_json(PROTOCOL / (name + ".json"))
 
 
-def bind(run, smoke):
+def bind(run, smoke, window_backend=None):
     from fcl_robustness import __file__ as source
 
     package = Path(source).parent
@@ -50,7 +51,11 @@ def bind(run, smoke):
     manifest = {"study": "dpsp", "smoke": smoke, "environment": versions, "code": code,
                 "python": sys.version, "platform": platform.machine(),
                 "protocol": {p.name: digest(p) for p in sorted(PROTOCOL.iterdir())}}
-    publish_json(run / "dpsp-run.json", manifest)
+    path = run / "dpsp-run.json"
+    backend = backend_binding(path, window_backend)
+    if backend:
+        code["driver/window_backend.py"] = digest(Path(__file__).with_name("window_backend.py"))
+    publish_json(path, {**manifest, **backend})
     return digest(run / "dpsp-run.json")
 
 
@@ -99,9 +104,9 @@ def reclaim_staging(parent, prefix):
             shutil.rmtree(path)
 
 
-def prepare(run, data, condition, smoke=False):
+def prepare(run, data, condition, smoke=False, window_backend="legacy"):
     tag = condition["tag"]
-    run_sha = bind(run, smoke)
+    run_sha = bind(run, smoke, window_backend)
     destination = windows(run, condition)
     with claim(run, f"prepare-{tag}", wait=True):
         destination.parent.mkdir(exist_ok=True)
@@ -115,7 +120,7 @@ def prepare(run, data, condition, smoke=False):
             stage_data(data, Path(inputs), smoke)
             launch("fcl_robustness.data.create_windows", work, [
                 f"dataset.dataset_directory={inputs}", f"window_extraction.windows_local_dir={work}",
-                f"hydra.run.dir={work / 'hydra'}", *condition["overrides"],
+                f"hydra.run.dir={work / 'hydra'}", *condition["overrides"], f"+window_backend={window_backend}",
             ])
             built = work / tag
             hashes = {axis: digest(built / f"{axis}_{SUFFIX}") for axis in ("X", "y")}
@@ -262,6 +267,7 @@ def main(argv):
         cmd.add_argument("--run", type=Path, required=True)
         if name in ("smoke", "prepare"):
             cmd.add_argument("--data", type=Path, required=True)
+            add_backend_option(cmd)
         if name == "prepare":
             cmd.add_argument("condition", type=int, choices=range(29), metavar="0-28")
         if name == "case":
@@ -277,11 +283,11 @@ def main(argv):
             return
         run = args.run.resolve()
         if args.command == "smoke":
-            prepare(run, args.data, protocol("CONDITIONS")[0], smoke=True)
+            prepare(run, args.data, protocol("CONDITIONS")[0], smoke=True, window_backend=args.window_backend)
             for id_ in (0, 5):
                 fit(run, protocol("TASKS")[id_], smoke=True)
         elif args.command == "prepare":
-            prepare(run, args.data, protocol("CONDITIONS")[args.condition])
+            prepare(run, args.data, protocol("CONDITIONS")[args.condition], window_backend=args.window_backend)
         elif args.command == "case":
             fit(run, protocol("TASKS")[args.id])
         elif args.command == "remaining":

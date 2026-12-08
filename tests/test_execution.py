@@ -253,7 +253,7 @@ def test_prepare_restores_pruned_array_with_unchanged_receipt(tmp_path, monkeypa
                 cache / "windows.csv", cache / "meta.json", result / "STATUS.json")}
     array.unlink()
 
-    def prepare(size, data, stage, smoke, sample_dir):
+    def prepare(size, data, stage, smoke, sample_dir, window_backend):
         for name in ("meta.json", "windows.csv"):
             (stage / name).write_bytes((cache / name).read_bytes())
         (stage / "x.npy").write_bytes(b"prepared array" if matches else b"wrong array")

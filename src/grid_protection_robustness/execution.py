@@ -17,6 +17,7 @@ from .run_matrix import (
     LABEL_FILE, PROTOCOL, RATE, REFERENCE, WAVEFORM_FILE, fit_case, prepare, relay_buses,
 )
 from .waveforms import digest
+from .window_backend import backend_binding
 
 
 def matrix():
@@ -55,9 +56,9 @@ def binding():
     }
 
 
-def bind_run(root, mode):
+def bind_run(root, mode, window_backend=None):
     path = root / "run.json"
-    publish_json(path, {**binding(), "mode": mode})
+    publish_json(path, {**binding(), "mode": mode, **backend_binding(path, window_backend)})
     return digest(path)
 
 
@@ -117,9 +118,9 @@ def check_prepared(cache, window, run_id, manifest):
     return recorded
 
 
-def prepare_case_inputs(root, data, window, smoke=False, sample_dir=None):
+def prepare_case_inputs(root, data, window, smoke=False, sample_dir=None, window_backend="legacy"):
     with claim(root, f"prepare-{window}", wait=True):
-        run_id = bind_run(root, "smoke" if smoke else "matrix")
+        run_id = bind_run(root, "smoke" if smoke else "matrix", window_backend)
         base = root / ("smoke-cache" if smoke else "cache")
         base.mkdir(exist_ok=True)
         cache = base / str(window)
@@ -133,7 +134,7 @@ def prepare_case_inputs(root, data, window, smoke=False, sample_dir=None):
             with TemporaryDirectory(prefix=f".{window}-partial-", dir=base) as temp:
                 staging = Path(temp) / "cache"
                 staging.mkdir()
-                prepare(window, data, staging, smoke, sample_dir)
+                prepare(window, data, staging, smoke, sample_dir, window_backend)
                 recorded = describe_cache(staging, window, run_id, smoke)
                 if manifest.exists() and read_json(manifest) != recorded:
                     raise ValueError(f"Regenerated cache differs from its run manifest: {cache}")
@@ -236,7 +237,8 @@ def run_case(root, case, jobs, smoke=False):
             # Rename a child so TemporaryDirectory can still clean up normally.
             out = Path(staging) / "case"
             out.mkdir()
-            fit_case(case, cache, out, jobs, smoke)
+            backend = read_json(root / "run.json").get("window_backend", {}).get("name", "legacy")
+            fit_case(case, cache, out, jobs, smoke, window_backend=backend)
             rows = read_rows(cache / "windows.csv", smoke)
             verify_case(out, case_row, rows, smoke)
             files = {path.name: digest(path) for path in out.iterdir()}
