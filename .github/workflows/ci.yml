@@ -32,3 +32,45 @@ jobs:
           cd "$RUNNER_TEMP"
           "$dpsp/grid-protection-robustness" dpsp --help
           "$dpsp/python" -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/dpsp"
+
+  gridwaveforms-parity:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - study: eusipco
+            lockfile: requirements.lock
+          - study: dpsp
+            lockfile: benchmarks/dpsp/requirements.lock
+    env:
+      PARITY_STUDY: ${{ matrix.study }}
+      PARITY_LOCKFILE: ${{ matrix.lockfile }}
+      OPENBLAS_NUM_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12.12'
+      - name: Install both wheels for fixture parity
+        run: |
+          bash tools/build-antlr-wheel.sh wheelhouse
+          python -m pip install --find-links wheelhouse --require-hashes --only-binary=:all: -r "$PARITY_LOCKFILE"
+          printf '%s\n' 'filelock==3.32.3 --hash=sha256:7f0ca4bcc0e181c60dbbd8aa9ab5b120ebb99e4e064e83636340056f833a1f09' |
+            python -m pip install --require-hashes --no-deps -r /dev/stdin
+          # The installed wheel declares seaborn, which the archived DPSP lock omits.
+          if [[ "$PARITY_STUDY" == dpsp ]]; then
+            grep '^seaborn==' requirements.lock |
+              python -m pip install --require-hashes --no-deps -r /dev/stdin
+          fi
+          python -m pip wheel --no-build-isolation --no-deps --wheel-dir dist .
+          python -m pip wheel --no-build-isolation --no-deps --wheel-dir dist \
+            'gridwaveforms @ git+https://github.com/julianoelhaf/GridWaveforms.git@c20d6a3b56666690f7880e6a5a3c3097bc0349e3'
+          python -m pip install --no-index --no-deps dist/*.whl
+          python -m pip check
+      - name: Compare published benchmark inputs
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tools/window-parity" -k "$PARITY_STUDY"
