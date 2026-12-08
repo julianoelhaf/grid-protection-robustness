@@ -89,31 +89,32 @@ models accept raw flattened windows after the configured sparsity transform.
 
 ## Compare the GridWaveforms slicing backend
 
-Both EUSIPCO and DPSP use the legacy window builders by default. To evaluate
-GridWaveforms, install the `gridwaveforms` extra in a separate verification
-environment. The extra pins GridWaveforms to commit
-[`d2099516`](https://github.com/julianoelhaf/GridWaveforms/tree/c20d6a3b56666690f7880e6a5a3c3097bc0349e3).
-For published cache comparisons, use the corresponding study's locked
-environment and preserve its dependency versions when adding the extra. The GridWaveforms direct Git installation metadata lets the runner verify
-the revision.
+New EUSIPCO and DPSP runs use GridWaveforms by default. Install the
+`gridwaveforms` extra in the corresponding study's locked environment. The
+extra pins GridWaveforms to
+[`c20d6a3b`](https://github.com/julianoelhaf/GridWaveforms/tree/c20d6a3b56666690f7880e6a5a3c3097bc0349e3),
+and the runner verifies that revision from the direct Git installation metadata.
 
 ```bash
 python -m pip install '.[gridwaveforms]'
-# In a separate environment for DPSP smoke tests:
+# In the separate DPSP environment:
 python -m pip install '.[dpsp,gridwaveforms]'
 ```
 
 GridWaveforms supplies waveform slices. Each study still derives labels from
 the measured first and last sample timestamps using its strict 1 ms onset
 margin. DPSP still applies its sparsity transforms and flattens the resulting
-windows in the original order. Use fresh run directories for each backend.
-The run binding records the GridWaveforms revision when selected.
+windows in the original order. A bound run keeps its recorded backend, and an
+older manifest without a backend entry identifies a legacy run. Choose
+`--window-backend legacy` for a new legacy run. Use a separate run directory
+to compare the backends, and use the original wheel and environment to resume a
+run created by an earlier release.
 
 ```bash
 grid-protection-robustness eusipco smoke --data /path/to/staged-data \
-  --run /scratch/eusipco-gridwaveforms-smoke --window-backend gridwaveforms
+  --run /scratch/eusipco-gridwaveforms-smoke
 grid-protection-robustness dpsp smoke --data /path/to/staged-data \
-  --run /scratch/dpsp-gridwaveforms-smoke --window-backend gridwaveforms
+  --run /scratch/dpsp-gridwaveforms-smoke
 
 python -m grid_protection_robustness.window_parity episode eusipco \
   --data /path/to/staged-data --episode 3 --window 20
@@ -152,11 +153,5 @@ python -m grid_protection_robustness.window_parity cache dpsp \
 The EUSIPCO comparison checks exact waveform bytes against a fresh legacy build
 and verifies the published SHA-256 values for the label CSV and metadata.
 DPSP compares the generated array archives against the published SHA-256
-values for both inputs and labels. Smoke tests cover a subset of episodes.
-Changing the default requires full parity across both studies.
-
-The opt-in backend uses GridWaveforms for recorded-time slicing and physical
-channel lookup. Each study still owns its onset label, perturbation order,
-folds, and evidence checks. Use a fresh run directory for this backend build:
-saved runs bind to the installed source and environment. Use the original
-wheel and environment to resume a run created by an earlier release.
+values for both inputs and labels. The verified revision matched the published
+inputs for all five EUSIPCO window lengths and all 29 DPSP conditions.

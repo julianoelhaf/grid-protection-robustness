@@ -2,8 +2,12 @@
 
 import shutil
 from math import ceil
+from importlib.metadata import entry_points
+import json
 from pathlib import Path
+import sys
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
@@ -16,6 +20,7 @@ from fcl_robustness.data import create_windows as dpsp
 from grid_protection_robustness import audit, execution, run_matrix
 from grid_protection_robustness import dpsp as dpsp_protocol
 from grid_protection_robustness.jobs import read_json
+from grid_protection_robustness import window_backend
 from grid_protection_robustness.run_matrix import REFERENCE, RATE, episode_folds, parameters, relay_buses
 from gridwaveforms.constants import TIME_OUTPUT_NAME
 from gridwaveforms.windows_helper import create_sliding_windows
@@ -274,13 +279,7 @@ def assert_episode_rows(x, rows, episode_codes):
     )
 
 
-def test_eusipco_prepare_and_reopen(monkeypatch, tmp_path, prepared_fixture):
-    data, receipts, episode_codes = prepared_fixture
-    samples = tmp_path / "eusipco-samples"
-    samples.mkdir()
-    for episode in receipts.index:
-        original = data / dpsp_protocol.WAVEFORMS / f"{episode}_sample_{dpsp_protocol.TOPOLOGY}.pkl"
-        (samples / f"{episode}.pkl").hardlink_to(original)
+def eusipco_fixture_protocol(monkeypatch, tmp_path, data, receipts):
     reference = tmp_path / "reference"
     reference.mkdir()
     receipts.to_csv(reference / "episode_folds.csv")
@@ -294,9 +293,19 @@ def test_eusipco_prepare_and_reopen(monkeypatch, tmp_path, prepared_fixture):
     monkeypatch.setattr(execution, "REFERENCE", reference)
     monkeypatch.setattr(audit, "PROTOCOL_DIR", reference)
 
+
+def test_eusipco_prepare_and_reopen(monkeypatch, tmp_path, prepared_fixture):
+    data, receipts, episode_codes = prepared_fixture
+    eusipco_fixture_protocol(monkeypatch, tmp_path, data, receipts)
+    samples = tmp_path / "eusipco-samples"
+    samples.mkdir()
+    for episode in receipts.index:
+        original = data / dpsp_protocol.WAVEFORMS / f"{episode}_sample_{dpsp_protocol.TOPOLOGY}.pkl"
+        (samples / f"{episode}.pkl").hardlink_to(original)
+
     def prepare(name):
         cache = execution.prepare_case_inputs(
-            tmp_path / name, data, 20, smoke=True, sample_dir=samples
+            tmp_path / name, data, 20, smoke=True, sample_dir=samples, window_backend="legacy"
         )
         metadata = read_json(cache / "meta.json")
         # Match fit_case's consumed slice and audit the serialized row map.
@@ -340,7 +349,7 @@ def test_dpsp_prepare_and_reopen(monkeypatch, tmp_path, prepared_fixture, task):
 
     def prepare(name):
         run = tmp_path / name
-        dpsp_protocol.prepare(run, data, condition, smoke=True)
+        dpsp_protocol.prepare(run, data, condition, smoke=True, window_backend="legacy")
         dpsp_protocol.check_cache(run, condition)
         with initialize_config_dir(config_dir=config_dir, version_base=None):
             config = compose(config_name="main-config", overrides=[
@@ -373,3 +382,83 @@ def test_dpsp_prepare_and_reopen(monkeypatch, tmp_path, prepared_fixture, task):
     ):
         compare_array(expected_train, actual_train, context=f"DPSP {task} fold {fold} train rows")
         compare_array(expected_test, actual_test, context=f"DPSP {task} fold {fold} test rows")
+
+@pytest.mark.parametrize("study", ["eusipco", "dpsp"])
+def test_installed_cli_uses_gridwaveforms_only_as_the_fresh_run_default(
+    monkeypatch, tmp_path, prepared_fixture, capsys, study
+):
+    data, receipts, _ = prepared_fixture
+    samples = data / dpsp_protocol.WAVEFORMS
+    with ZipFile(data / f"{dpsp_protocol.WAVEFORMS}.zip", "w") as archive:
+        for path in sorted(samples.glob("*.pkl")):
+            archive.write(path, path.name)
+
+    if study == "eusipco":
+        eusipco_fixture_protocol(monkeypatch, tmp_path, data, receipts)
+        # Exercise the real prepare/audit path while keeping this test about selection.
+        monkeypatch.setattr(execution, "run_case", lambda *args, **kwargs: None)
+        manifest_name = "run.json"
+        cache_path = Path("smoke-cache/20")
+        cache_files = ("x.npy", "windows.csv", "meta.json")
+    else:
+        protocol_dir = tmp_path / "dpsp-protocol"
+        shutil.copytree(dpsp_protocol.PROTOCOL, protocol_dir)
+        receipts.to_csv(protocol_dir / "episode_folds.csv")
+        provenance = protocol_dir / "provenance.json"
+        document = read_json(provenance)
+        document["input"]["labels_sha256"] = run_matrix.digest(data / dpsp_protocol.LABELS)
+        provenance.write_text(json.dumps(document))
+        monkeypatch.setattr(dpsp_protocol, "PROTOCOL", protocol_dir)
+        monkeypatch.setattr(dpsp_protocol, "fit", lambda *args, **kwargs: None)
+        manifest_name = "dpsp-run.json"
+        cache_path = Path("windows/baseline")
+        cache_files = tuple(f"{axis}_{dpsp_protocol.SUFFIX}" for axis in ("X", "y"))
+
+    command, = entry_points(group="console_scripts", name="grid-protection-robustness")
+    invoke = command.load()
+
+    def run(root, *args):
+        monkeypatch.setattr(sys, "argv", [
+            command.name, study, "smoke", "--data", str(data), "--run", str(root), *args,
+        ])
+        invoke()
+
+    implicit, explicit, legacy = (tmp_path / name for name in ("default", "explicit", "legacy"))
+    run(implicit)
+    run(explicit, "--window-backend", "gridwaveforms")
+    run(legacy, "--window-backend", "legacy")
+
+    expected = {"name": "gridwaveforms", "revision": window_backend.GRIDWAVEFORMS_REVISION}
+    assert read_json(implicit / manifest_name)["window_backend"] == expected
+    assert read_json(explicit / manifest_name)["window_backend"] == expected
+    assert "window_backend" not in read_json(legacy / manifest_name)
+    for name in cache_files:
+        hashes = {run_matrix.digest(root / cache_path / name) for root in (implicit, explicit, legacy)}
+        assert len(hashes) == 1, name
+
+    for root, other in ((legacy, "gridwaveforms"), (implicit, "legacy")):
+        old_manifest = (root / manifest_name).read_bytes()
+        run(root)
+        with pytest.raises(SystemExit) as exc:
+            run(root, "--window-backend", other)
+        assert exc.value.code == 1
+        assert "Run is bound to the " in capsys.readouterr().err
+        assert (root / manifest_name).read_bytes() == old_manifest
+
+
+@pytest.mark.parametrize("study", ["eusipco", "dpsp"])
+def test_installed_cli_missing_gridwaveforms_creates_no_run(monkeypatch, tmp_path, capsys, study):
+    def missing(_):
+        raise window_backend.PackageNotFoundError("gridwaveforms")
+
+    monkeypatch.setattr(window_backend, "distribution", missing)
+    command, = entry_points(group="console_scripts", name="grid-protection-robustness")
+    root = tmp_path / "new-run"
+    monkeypatch.setattr(sys, "argv", [
+        command.name, study, "smoke", "--data", str(tmp_path), "--run", str(root),
+    ])
+    with pytest.raises(SystemExit) as exc:
+        command.load()()
+    assert exc.value.code == 1
+    assert window_backend.GRIDWAVEFORMS_REQUIREMENT in capsys.readouterr().err
+    assert not root.exists()

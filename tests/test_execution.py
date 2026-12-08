@@ -97,7 +97,7 @@ def test_prepare_reclaims_interrupted_window(tmp_path, monkeypatch):
 
     monkeypatch.setattr(execution, "prepare", interrupted)
     with pytest.raises(RuntimeError, match="interrupted"):
-        execution.prepare_case_inputs(tmp_path, tmp_path, 50)
+        execution.prepare_case_inputs(tmp_path, tmp_path, 50, window_backend="legacy")
     assert not list(base.glob(".50-partial-*"))
     assert other.is_dir()
 

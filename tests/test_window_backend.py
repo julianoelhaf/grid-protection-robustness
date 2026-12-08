@@ -132,7 +132,7 @@ def test_backend_binding_preserves_legacy_receipt_and_rejects_mixing(tmp_path, m
     candidate = backend_binding(manifest, "gridwaveforms")
     publish_json(manifest, candidate)
     assert backend_binding(manifest, None) == candidate
-    with pytest.raises(ValueError, match="Immutable manifest mismatch"):
+    with pytest.raises(ValueError, match="Run is bound to the gridwaveforms window backend"):
         publish_json(manifest, backend_binding(manifest, "legacy"))
 
 
