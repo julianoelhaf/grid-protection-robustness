@@ -108,7 +108,9 @@ The same episode is replayed clean and with the gap. The summary counts
 false assertions in both conditions and lists episode IDs that changed
 verdict. The own-line timing outcomes have their own denominator. These are
 software assertions on simulated waveforms. The recipe uses only the pinned
-train and validation episode payloads.
+train and validation episode payloads. The preparation pins the waveform and
+its sidecars by SHA-256. If you rebuild or replace the partition, regenerate the
+plan before replay.
 
 To inspect the decisions behind a verdict, replay the same plan into a fresh
 report directory with tracing enabled.

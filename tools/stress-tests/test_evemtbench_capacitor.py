@@ -133,15 +133,17 @@ def prepare(pilot, out):
                    split_hashes={name: file_sha256(path) for name, path in splits.items()})
 
 
-def run_cli(prepared, out, *, decision_trace=False):
+def run_cli(prepared, out, *, decision_trace=False, check=True):
     command = [Path(sys.executable).with_name("grid-protection-stress"), "replay",
                "--plan", prepared / "plan.json", "--out", out]
     if decision_trace:
         command.append("--decision-trace")
-    subprocess.run(
+    result = subprocess.run(
         command,
-        cwd=out.parent, check=True, capture_output=True, text=True,
+        cwd=out.parent, check=check, capture_output=True, text=True,
     )
+    if not check:
+        return result
     return json.loads((out / "manifest.json").read_bytes())
 
 
@@ -156,6 +158,10 @@ def test_installed_cli_aligns_gap_and_freezes_fitting(pilot, tmp_path):
     trace_path = repeat / "decisions.csv"
     assert traced["decision_trace"]["sha256"] == file_sha256(trace_path)
     plan = read_plan(prepared / "plan.json")
+    receipt = json.loads((prepared / "preparation.json").read_bytes())
+    assert plan.partition_sha256 == baseline["partition_sha256"] == {
+        name: receipt["input_sha256"][name] for name in sidecars_for(pilot[0])
+    }
     assert plan.conditions == ("clean", "measurement_gap")
     assert all(episode.gap_start_sample == 745 for episode in plan.episodes)
     assert [channel["quantity"] for channel in baseline["channels"]] == ["I"] * 3 + ["V"] * 3
@@ -199,6 +205,23 @@ def test_installed_cli_aligns_gap_and_freezes_fitting(pilot, tmp_path):
     trial = run_cli(changed, tmp_path / "changed-report", decision_trace=True)
     assert trial["algorithms"] == baseline["algorithms"]
     assert trial["partition_sha256"]["x"] != baseline["partition_sha256"]["x"]
+
+
+def test_replay_rejects_partition_changed_after_preparation(pilot, tmp_path):
+    prepared = tmp_path / "prepared"
+    prepare(pilot, prepared)
+    raw, _, _, _, labels = pilot
+    array = np.memmap(raw, mode="r+", dtype=np.float32, shape=(len(labels), 480, 66))
+    array[labels.sample_id.eq(0).to_numpy()] *= 2
+    array.flush()
+    del array
+
+    report = tmp_path / "stale-report"
+    result = run_cli(prepared, report, decision_trace=True, check=False)
+    assert result.returncode == 1
+    assert "Prepared partition checksum mismatch for x" in result.stderr
+    assert not report.exists()
+    assert not list(tmp_path.glob(".stress-replay-*"))
 
 
 @pytest.mark.parametrize(("damage", "message"), [

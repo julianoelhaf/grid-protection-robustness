@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
@@ -14,6 +15,7 @@ from .stressors import CONDITIONS
 
 SCENARIOS = {"healthy", "external_fault", "required_trip", "switching_restraint"}
 PARENT_EPISODE_COLUMNS = ("graph_id", "result_id")
+PARTITION_FILES = ("x", "y", "meta", "manifest")
 
 
 def integer(value, name, minimum=0):
@@ -66,6 +68,7 @@ class Plan:
     channel_scales: tuple
     episodes: tuple
     conditions: tuple = CONDITIONS
+    partition_sha256: dict[str, str] | None = None
 
 
 def read_plan(path):
@@ -76,6 +79,13 @@ def read_plan(path):
             or any(condition not in CONDITIONS for condition in conditions)
             or len(set(conditions)) != len(conditions)):
         raise ValueError("Conditions must be a unique list of known conditions including clean")
+    partition_sha256 = None
+    if "partition_sha256" in data:
+        partition_sha256 = data["partition_sha256"]
+        if (not isinstance(partition_sha256, dict) or set(partition_sha256) != set(PARTITION_FILES)
+                or any(not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                       for digest in partition_sha256.values())):
+            raise ValueError("partition_sha256 must contain SHA-256 digests for x, y, meta, and manifest")
     observed = data["observation"]
     start = integer(observed["start_sample"], "observation start")
     end = integer(observed["end_sample"], "observation end", start + 1)
@@ -132,6 +142,7 @@ def read_plan(path):
         gap_start, gap_samples, noise_std, scales,
         tuple(sorted(episodes, key=lambda ep: ep.sample_id)),
         tuple(conditions),
+        partition_sha256,
     )
 
 
@@ -219,6 +230,11 @@ class Recordings:
             self.indices[episode.sample_id] = rows.index.to_numpy()
         self.input_digests = {name: file_sha256(path) for name, path in files.items()}
         self._check_file_states()
+        if plan.partition_sha256 is not None:
+            for name, digest in plan.partition_sha256.items():
+                if self.input_digests.get(name) != digest:
+                    raise ValueError(f"Prepared partition checksum mismatch for {name}. "
+                                     "Restore the prepared partition or regenerate the plan.")
 
     def _check_file_states(self):
         for name, path in self._source_files.items():

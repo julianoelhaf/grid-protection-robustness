@@ -198,7 +198,8 @@ def calibrate_pickup(relay, episodes, training_windows):
 def prepare(partition, archive, settings_path, split_paths, out, *, split_hashes=SPLIT_SHA256):
     if out.exists() or out.is_symlink():
         raise ValueError(f"Choose a new preparation directory: {out}")
-    sources = {"archive": archive, "settings": settings_path, **split_paths, **sidecars_for(partition)}
+    partition_files = sidecars_for(partition)
+    sources = {"archive": archive, "settings": settings_path, **split_paths, **partition_files}
     digests = {name: file_sha256(path) for name, path in sources.items()}
     for name, expected in split_hashes.items():
         if digests[name] != expected:
@@ -214,6 +215,7 @@ def prepare(partition, archive, settings_path, split_paths, out, *, split_hashes
     pickup = calibrate_pickup(relay, episodes, training_windows)
     plan = {
         "partition": str(partition.absolute()), "relay": RELAY,
+        "partition_sha256": {name: digests[name] for name in partition_files},
         "conditions": ["clean", "measurement_gap"],
         "sampling_frequency_hz": RATE, "stride_samples": STRIDE,
         "observation": {"start_sample": 0, "end_sample": LAST},
