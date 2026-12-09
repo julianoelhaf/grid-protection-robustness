@@ -55,9 +55,13 @@ class LearnedDetector:
         }
 
 
-def first_trip(algorithm, windows):
+def iter_decisions(algorithm, windows):
+    """Reset the detector and yield assertions on the causal sample clock."""
     algorithm.reset_episode()
     for decision_sample, window in windows:
-        if algorithm.decide(window):
-            return decision_sample
-    return None
+        yield decision_sample, bool(algorithm.decide(window))
+
+
+def first_trip(algorithm, windows):
+    """Return the first assertion sample, stopping replay at that decision."""
+    return next((sample for sample, asserted in iter_decisions(algorithm, windows) if asserted), None)
