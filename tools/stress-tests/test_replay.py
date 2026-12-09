@@ -95,6 +95,60 @@ def test_replay_is_causal_and_resets_the_adapter(demo):
         assert first_trip(tracker, recordings.windows(stressed)) == recordings.decisions[1]
 
 
+@pytest.mark.parametrize("assertions", [True, False], ids=["reassertion", "restraint"])
+def test_decision_trace_preserves_first_trip_and_records_later_decisions(
+    demo, tmp_path, monkeypatch, assertions,
+):
+    class ScriptedDetector:
+        name = "scripted"
+
+        def __init__(self):
+            self.calls_per_run = []
+
+        def reset_episode(self):
+            self.calls_per_run.append(0)
+
+        def decide(self, window):
+            self.calls_per_run[-1] += 1
+            return assertions and self.calls_per_run[-1] in (2, 4)
+
+        def settings(self):
+            return {}
+
+    detector = ScriptedDetector()
+    monkeypatch.setattr(runner, "fit_algorithms", lambda recordings, plan: (detector,))
+    plan = read_plan(demo)
+    clock = Recordings(plan).decisions
+    cases = sum(ep.split == "evaluation" for ep in plan.episodes) * len(plan.conditions)
+
+    default, traced = tmp_path / "default", tmp_path / "traced"
+    assert runner.run(demo, default) == cases
+    assert detector.calls_per_run == [2 if assertions else len(clock)] * cases
+    detector.calls_per_run.clear()
+    assert runner.run(demo, traced, decision_trace=True) == cases
+    assert detector.calls_per_run == [len(clock)] * cases
+    assert not (default / "decisions.csv").exists()
+    for filename in ("episodes.csv", "summary.json"):
+        assert (traced / filename).read_bytes() == (default / filename).read_bytes()
+
+    trace_path = traced / "decisions.csv"
+    trace = pd.read_csv(trace_path)
+    assert trace.columns.tolist() == ["sample_id", "algorithm", "condition", "decision_sample", "asserted"]
+    assert len(trace) == cases * len(clock)
+    for _, decisions in trace.groupby(["sample_id", "algorithm", "condition"]):
+        np.testing.assert_array_equal(decisions.decision_sample, clock)
+        assert decisions.asserted.iloc[:4].tolist() == [0, int(assertions), 0, int(assertions)]
+        assert not decisions.asserted.iloc[4:].any()
+
+    manifest = json.loads((traced / "manifest.json").read_bytes())
+    assert manifest.pop("decision_trace") == {
+        "path": "decisions.csv",
+        "schema_version": 1,
+        "sha256": file_sha256(trace_path),
+    }
+    assert manifest == json.loads((default / "manifest.json").read_bytes())
+
+
 def test_episode_stress_has_consistent_samples_and_a_repeatable_seed(demo):
     plan = read_plan(demo)
     recordings = Recordings(plan)
@@ -299,7 +353,8 @@ def test_grouped_partition_requires_consistent_parent_ids(demo, tmp_path, issue,
 
 
 @pytest.mark.parametrize("stable_stat", [False, True], ids=["changed-file-state", "changed-bytes-only"])
-def test_waveform_changed_during_replay_prevents_report(demo, tmp_path, monkeypatch, stable_stat):
+@pytest.mark.parametrize("decision_trace", [False, True], ids=["first-trip", "trace"])
+def test_waveform_changed_during_replay_prevents_report(demo, tmp_path, monkeypatch, stable_stat, decision_trace):
     inputs = tmp_path / "mutable-waveform"
     shutil.copytree(demo.parent, inputs)
     plan_path = inputs / "plan.json"
@@ -330,7 +385,7 @@ def test_waveform_changed_during_replay_prevents_report(demo, tmp_path, monkeypa
     monkeypatch.setattr(runner, "fit_algorithms", change_waveform_after_hashing)
     report = tmp_path / "report"
     with pytest.raises(ValueError, match=r"Input partition changed during replay: .*X_demo\.raw"):
-        runner.run(plan_path, report)
+        runner.run(plan_path, report, decision_trace=decision_trace)
     assert file_sha256(raw) != original_digest
     assert not report.exists()
     assert not list(tmp_path.glob(".stress-replay-*"))

@@ -4,6 +4,17 @@ The runner applies a current-pickup rule and a learned detector to identical
 recorded inputs. It reports trip correctness and decision timing for clean replay,
 phase-L1 current dropout, a contiguous measurement gap, and seeded additive noise.
 
+## Replay concepts
+
+| Concept | How replay represents it |
+| --- | --- |
+| System under test | The algorithm and its fitted settings, operating on an ordered set of measurement channels. |
+| Scenario and expected behavior | The event and measurement point, with a requirement to assert or restrain. |
+| Stress condition | A change to the input, such as a measurement gap. The clean condition supplies a paired reference. |
+| Execution mode | Causal replay feeds successive windows from a fixed recording. Batch evaluation works on prepared inputs or predictions. In closed-loop simulation, algorithm actions can change future measurements. This command implements causal replay. |
+| Evaluation methodology and criteria | The scoring rules and requirements. For example, first-assertion delay is a measurement and the plan's deadline determines the timing verdict. |
+| Test suite and evidence | The replay plan combines the episodes, stresses, and settings. The reports record verdicts, provenance, and optional per-window decisions. |
+
 ## Run the synthetic demo
 
 From a checkout, install the package with the pinned GridWaveforms extra.
@@ -90,12 +101,26 @@ deadline. The preparation fits pickup on clean training episodes, and the
 replay fits the learned detector on those same episodes. Validation episodes
 are held out from fitting.
 
-The gap zeros 48 samples at 9.6 kHz, starting 24 samples before the first
-recorded sample at or after annotated onset. The summary counts false trips
-on capacitor episodes in both conditions and lists episode IDs that changed
+The scenario is capacitor energization and its expected behavior is restraint.
+The measurement stress is a gap. It zeros 48 samples at 9.6 kHz, starting
+24 samples before the first recorded sample at or after annotated inception.
+The same episode is replayed clean and with the gap. The summary counts
+false assertions in both conditions and lists episode IDs that changed
 verdict. The own-line timing outcomes have their own denominator. These are
 software assertions on simulated waveforms. The recipe uses only the pinned
 train and validation episode payloads.
+
+To inspect the decisions behind a verdict, replay the same plan into a fresh
+report directory with tracing enabled.
+
+```bash
+grid-protection-stress replay --plan "$OUT/prepared/plan.json" \
+  --out "$OUT/replay-with-trace" --decision-trace
+```
+
+Filter `decisions.csv` by `sample_id`, `algorithm`, and `condition` to see the sequence
+behind that row in `episodes.csv`. The two conditions share the same decision
+schedule and detector settings.
 
 ## Bring a recording
 
@@ -127,9 +152,11 @@ that field use all four conditions.
 The learned detector fits once on clean training windows. Windows from a
 required-trip training episode become positive at the first decision at or after
 onset. Evaluation and stress data are excluded from fitting. Each algorithm sees
-only its current window. Once it issues a trip, the runner records that first
-decision. The sample-clock latency uses the last available sample as the decision
-instant. It excludes computation, communication, and breaker operating time.
+only its current window. By default, replay stops at the first assertion for each
+episode, algorithm, and condition. With `--decision-trace`, replay continues through
+the observation end and uses the same first assertion for scoring. The sample-clock
+latency uses the last available sample as the decision instant. It excludes
+computation, communication, and breaker operating time.
 
 ## Read the report
 
@@ -141,6 +168,12 @@ instant. It excludes computation, communication, and breaker operating time.
   explicit verdict and reason for each task.
 - `summary.json` counts pass, fail, and not-applicable verdicts and lists episodes
   that passed clean but failed under each stress.
+- `decisions.csv` is written when `--decision-trace` is set. Its schema has
+  `sample_id`, `algorithm`, `condition`, `decision_sample`, and `asserted` (0 or 1).
+  Within each episode, algorithm, and condition, `decision_sample` increases on
+  the episode's sample clock. Using the embedded plan, recover the decision
+  timestamp as `time_origin_s + decision_sample / sampling_frequency_hz`.
+  The manifest records the trace schema version and SHA-256 checksum.
 
 An eventual late trip can pass trip correctness while failing decision timing.
 A missed or premature required trip fails both checks. A false trip fails trip

@@ -133,10 +133,13 @@ def prepare(pilot, out):
                    split_hashes={name: file_sha256(path) for name, path in splits.items()})
 
 
-def run_cli(prepared, out):
+def run_cli(prepared, out, *, decision_trace=False):
+    command = [Path(sys.executable).with_name("grid-protection-stress"), "replay",
+               "--plan", prepared / "plan.json", "--out", out]
+    if decision_trace:
+        command.append("--decision-trace")
     subprocess.run(
-        [Path(sys.executable).with_name("grid-protection-stress"), "replay",
-         "--plan", prepared / "plan.json", "--out", out],
+        command,
         cwd=out.parent, check=True, capture_output=True, text=True,
     )
     return json.loads((out / "manifest.json").read_bytes())
@@ -147,8 +150,11 @@ def test_installed_cli_aligns_gap_and_freezes_fitting(pilot, tmp_path):
     prepare(pilot, prepared)
     baseline = run_cli(prepared, replay)
     repeat = tmp_path / "repeat"
-    run_cli(prepared, repeat)
-    assert (replay / "episodes.csv").read_bytes() == (repeat / "episodes.csv").read_bytes()
+    traced = run_cli(prepared, repeat, decision_trace=True)
+    for name in ("episodes.csv", "summary.json"):
+        assert (replay / name).read_bytes() == (repeat / name).read_bytes()
+    trace_path = repeat / "decisions.csv"
+    assert traced["decision_trace"]["sha256"] == file_sha256(trace_path)
     plan = read_plan(prepared / "plan.json")
     assert plan.conditions == ("clean", "measurement_gap")
     assert all(episode.gap_start_sample == 745 for episode in plan.episodes)
@@ -157,7 +163,25 @@ def test_installed_cli_aligns_gap_and_freezes_fitting(pilot, tmp_path):
     audit = pd.read_csv(prepared / "eligibility.csv")
     assert len(rows) == 8 and sorted(audit.sample_id) == [0, 1, 2, 3]
     assert set(rows.condition) == {"clean", "measurement_gap"}
-    reporting.summarize(audit, rows)
+    assert reporting.summarize(audit, rows) == reporting.summarize(
+        audit, pd.read_csv(repeat / "episodes.csv"),
+    )
+    keys = ["sample_id", "algorithm", "condition"]
+    trace = pd.read_csv(trace_path).groupby(keys, sort=False)
+    assert trace.size().eq(23).all()
+    assert len(trace) == len(rows)
+    clock = Recordings(plan).decisions
+    for row in rows.itertuples(index=False):
+        decisions = trace.get_group((row.sample_id, row.algorithm, row.condition))
+        np.testing.assert_array_equal(decisions.decision_sample, clock)
+        asserted = decisions.loc[decisions.asserted.eq(1), "decision_sample"]
+        if asserted.empty:
+            assert pd.isna(row.first_trip_sample)
+        else:
+            assert asserted.iloc[0] == row.first_trip_sample
+
+    paired = rows.groupby(["sample_id", "condition"])["waveform_sha256"]
+    assert paired.size().eq(2).all() and paired.nunique().eq(1).all()
     cap = next(episode for episode in plan.episodes if episode.sample_id == 2)
     recording = Recordings(plan)
     expected = recording.signal(cap).copy()
@@ -172,7 +196,7 @@ def test_installed_cli_aligns_gap_and_freezes_fitting(pilot, tmp_path):
     del array
     changed = tmp_path / "changed"
     prepare(pilot, changed)
-    trial = run_cli(changed, tmp_path / "changed-report")
+    trial = run_cli(changed, tmp_path / "changed-report", decision_trace=True)
     assert trial["algorithms"] == baseline["algorithms"]
     assert trial["partition_sha256"]["x"] != baseline["partition_sha256"]["x"]
 
