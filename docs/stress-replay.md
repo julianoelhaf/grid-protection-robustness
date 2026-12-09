@@ -63,6 +63,40 @@ reference scales are calibrated on clean fitting episodes and recorded in
 `preparation.json`. The two algorithms receive identical inputs under each
 condition. The report contains 7,024 episode comparisons and 16 summaries.
 
+## EvEMTBench capacitor-energization pilot
+
+Use the [EvEMTBench v0.1 release](https://doi.org/10.48742/fau.abpd-r521)
+DoubleLine `adapt_grid` archive and its 50 ms global GridWaveforms windows.
+Use the archive's `settings_clean.csv` and the DoubleLine train and validation
+lists under `src/evemtbench/splits/v1.0/held_out/double_line/` in EvEMTBench
+commit `4584e1ee99d14d228dc8b65ce3543004662cbdd2`. Set `RAW`, `ARCHIVE`,
+`SETTINGS`, and `SPLITS` to those paths and choose a new output directory.
+
+```bash
+python examples/stress_replay/prepare_evemtbench_capacitor.py \
+  --partition "$RAW" --archive "$ARCHIVE" --settings "$SETTINGS" \
+  --train-split "$SPLITS/train.txt" --val-split "$SPLITS/val.txt" \
+  --out "$OUT/prepared"
+grid-protection-stress replay --plan "$OUT/prepared/plan.json" --out "$OUT/replay"
+python examples/stress_replay/summarize_evemtbench_capacitor.py \
+  --eligibility "$OUT/prepared/eligibility.csv" \
+  --episodes "$OUT/replay/episodes.csv" --out "$OUT/pilot-summary.json"
+```
+
+The two software trip rules see the same three currents and three voltages
+from `Bus_1_Line_1-2A`. Capacitor energization is a restraint case. Short
+circuits on `Line_1-2A` provide positive controls with a 20 ms research
+deadline. The preparation fits pickup on clean training episodes, and the
+replay fits the learned detector on those same episodes. Validation episodes
+are held out from fitting.
+
+The gap zeros 48 samples at 9.6 kHz, starting 24 samples before the first
+recorded sample at or after annotated onset. The summary counts false trips
+on capacitor episodes in both conditions and lists episode IDs that changed
+verdict. The own-line timing outcomes have their own denominator. These are
+software assertions on simulated waveforms. The recipe uses only the pinned
+train and validation episode payloads.
+
 ## Bring a recording
 
 Use a GridWaveforms global `X_*.raw` partition with its manifest, metadata, and
@@ -87,6 +121,8 @@ same sample clock as the observation. An episode can override the plan-wide
 gap start with `gap_start_sample`. The six noise reference scales follow
 current-first order, in A for the first three and V for the final three.
 Each stress is created once per episode and shared by both algorithms.
+A plan can select a subset with `conditions`, including `clean`. Plans without
+that field use all four conditions.
 
 The learned detector fits once on clean training windows. Windows from a
 required-trip training episode become positive at the first decision at or after

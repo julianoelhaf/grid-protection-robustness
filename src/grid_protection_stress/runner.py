@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from .algorithms import CurrentPickup, LearnedDetector, first_trip, rms
 from .checks import score_trip
 from .inputs import Recordings, read_plan
-from .stressors import CONDITIONS, stressed_signals, waveform_sha256
+from .stressors import stressed_signals, waveform_sha256
 
 
 TASKS = ("trip_correctness", "decision_timing")
@@ -31,9 +31,9 @@ def fit_algorithms(recordings, plan):
     return (CurrentPickup(plan.pickup_a), learned)
 
 
-def summarize(rows, algorithms):
+def summarize(rows, algorithms, conditions):
     summaries = []
-    for algorithm, task, condition in product(algorithms, TASKS, CONDITIONS):
+    for algorithm, task, condition in product(algorithms, TASKS, conditions):
         clean = {row["sample_id"]: row[task] for row in rows
                  if row["algorithm"] == algorithm.name and row["condition"] == "clean"}
         selected = [row for row in rows
@@ -100,7 +100,7 @@ def run(plan_path, out):
         "gridwaveforms_revision": (json.loads(origin or "{}")
                                    .get("vcs_info", {}).get("commit_id")),
     }
-    summary = summarize(rows, algorithms)
+    summary = summarize(rows, algorithms, plan.conditions)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".stress-replay-", dir=out.parent) as temp:
         staging = Path(temp)

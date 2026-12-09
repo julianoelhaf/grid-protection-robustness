@@ -9,7 +9,10 @@ from pathlib import Path
 import numpy as np
 
 
-SCENARIOS = {"healthy", "external_fault", "required_trip"}
+from .stressors import CONDITIONS
+
+
+SCENARIOS = {"healthy", "external_fault", "required_trip", "switching_restraint"}
 PARENT_EPISODE_COLUMNS = ("graph_id", "result_id")
 
 
@@ -62,11 +65,17 @@ class Plan:
     noise_std: float
     channel_scales: tuple
     episodes: tuple
+    conditions: tuple = CONDITIONS
 
 
 def read_plan(path):
     source_bytes = path.read_bytes()
     data = json.loads(source_bytes)
+    conditions = data.get("conditions", list(CONDITIONS))
+    if (not isinstance(conditions, list) or "clean" not in conditions
+            or any(condition not in CONDITIONS for condition in conditions)
+            or len(set(conditions)) != len(conditions)):
+        raise ValueError("Conditions must be a unique list of known conditions including clean")
     observed = data["observation"]
     start = integer(observed["start_sample"], "observation start")
     end = integer(observed["end_sample"], "observation end", start + 1)
@@ -75,7 +84,8 @@ def read_plan(path):
     gap = data["stress"]["gap"]
     gap_start = integer(gap["start_sample"], "gap start", start)
     gap_samples = integer(gap["samples"], "gap samples", 1)
-    noise = data["stress"]["noise"]
+    noise = (data["stress"]["noise"] if "additive_noise" in conditions
+             else {"channel_scales": [1] * 6, "relative_std": 1})
     scales = tuple(number(x, "channel reference scale") for x in noise["channel_scales"])
     noise_std = number(noise["relative_std"], "noise relative_std")
     if len(scales) != 6 or min(scales) <= 0 or noise_std <= 0:
@@ -121,6 +131,7 @@ def read_plan(path):
         start, end, deadline, pickup, integer(data["seed"], "seed"),
         gap_start, gap_samples, noise_std, scales,
         tuple(sorted(episodes, key=lambda ep: ep.sample_id)),
+        tuple(conditions),
     )
 
 
