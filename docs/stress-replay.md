@@ -38,11 +38,12 @@ WORK=/absolute/path/to/reference-20ms-work
 OUT=/absolute/path/to/protect90-replay
 RAW="$WORK/windows/PROTECT-90/X_hv_double_line_90kv_W0p020_S0p005_recorded_timestamps.raw"
 python examples/stress_replay/prepare_protect90.py \
-  --partition "$RAW" --scenarios "$DATA/hv_double_line_90kv_labels.csv" --out "$OUT/prepared"
+  --partition "$RAW" --scenarios "$DATA/hv_double_line_90kv_labels.csv" \
+  --archive "$DATA/hv_double_line_90kv_preprocessed_data.zip" --out "$OUT/prepared"
 grid-protection-stress replay --plan "$OUT/prepared/plan.json" --out "$OUT/report"
 ```
 
-The preparation verifies the release CSV, waveform, ordered reference labels,
+The preparation verifies the release ZIP, CSV, waveform, ordered reference labels,
 and [saved framework fold assignments](../examples/stress_replay/protect90_episode_folds.csv).
 Fold 1 is held out and folds 2–5 are used for fitting. The profile uses
 `Bus_1_Line_01_02B` in current-first order. The release’s `line_1_2_b_on` flag
@@ -56,7 +57,8 @@ The recipe retains 3,427 fitting and 878 evaluation episodes, including 216
 sustained own-line faults in evaluation. It excludes 50 early-clearing
 own-line faults from evaluation. The 20 ms deadline is a research criterion
 measured from the first recorded sample at or after annotated inception. The
-5 ms zero-filled measurement gap straddles that sample. Pickup and noise
+5 ms zero-filled measurement gap straddles that sample. Preparation reads the
+original timestamps from each release recording to place the gap. Pickup and noise
 reference scales are calibrated on clean fitting episodes and recorded in
 `preparation.json`. The two algorithms receive identical inputs under each
 condition. The report contains 7,024 episode comparisons and 16 summaries.

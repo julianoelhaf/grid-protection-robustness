@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 import pandas as pd
@@ -27,7 +29,9 @@ FOLD_FILE = Path(__file__).with_name("protect90_episode_folds.csv")
 DOI = "10.5281/zenodo.21109169"
 FRAMEWORK_REVISION = "f916e00cbc8899cf186b990a1c14680d7717ddb5"
 GRIDWAVEFORMS_REVISION = "c20d6a3b56666690f7880e6a5a3c3097bc0349e3"
+EPISODE_FILE = re.compile(r"(\d+)_sample_hv_double_line_90kv\.pkl")
 REFERENCE_SHA256 = {
+    "archive": "4ea9c23f7b9ca28a63e1d57b2a00686e811e0e02498dc0dbde4d57c78ab5bad5",
     "scenarios": "c1f35ae428894fea893514986d0e55685b66e96bec2d15299f1c7ba3ec93a402",
     "folds": "3253114414b45b2867004f0162e5fd790a4cc6e4eb2ce4cf4c8c578251ae6d58",
     "x": "324cbf50077a18dfc6738375bf4c80fd424b4c872495957288e661bd8052c78e",
@@ -80,7 +84,43 @@ def ordered_label_digest(labels):
     ).hexdigest()
 
 
-def audit_episodes(scenarios, folds, labels):
+def recorded_clock(time, starts, event, sample_id):
+    """Align the verified partition to the source recording and locate onset."""
+    if time.ndim != 1 or not np.isfinite(time).all() or not np.all(np.diff(time) > 0):
+        raise ValueError(f"Episode {sample_id} has invalid recorded timestamps")
+    # Stored parquet timestamps may have been downcast to float32.
+    origin = np.searchsorted(time, starts[0] - 5e-8)
+    window_starts = origin + np.arange(WINDOWS) * STRIDE
+    if origin + LAST >= len(time) or not np.allclose(time[window_starts], starts, atol=5e-8, rtol=0):
+        raise ValueError(f"Episode {sample_id} recorded times disagree with partition windows")
+    onset = int(np.searchsorted(time, event)) - int(origin)
+    if onset not in (ONSET - 1, ONSET, ONSET + 1):
+        raise ValueError(f"Episode {sample_id} fault inception disagrees with the replay sample clock")
+    return float(time[origin]), onset, float(time[origin + LAST])
+
+
+def read_recorded_clocks(archive_path, sample_ids, starts, events):
+    positions = {sample_id: index for index, sample_id in enumerate(sample_ids)}
+    clocks = {}
+    with ZipFile(archive_path) as archive:
+        for entry in archive.infolist():
+            match = EPISODE_FILE.fullmatch(Path(entry.filename).name)
+            if entry.is_dir() or match is None:
+                continue
+            sample_id = int(match[1])
+            if sample_id not in positions or sample_id in clocks:
+                raise ValueError(f"Unexpected or duplicate archive episode {sample_id}")
+            position = positions[sample_id]
+            # The original release archive checksum is checked before loading any pickle.
+            with archive.open(entry) as stream:
+                time = pd.read_pickle(stream)["time_s"].to_numpy(dtype=float)
+            clocks[sample_id] = recorded_clock(time, starts[position], events[position], sample_id)
+    if clocks.keys() != positions.keys():
+        raise ValueError("Release archive does not contain every partition episode")
+    return [clocks[sample_id] for sample_id in sample_ids]
+
+
+def audit_episodes(scenarios, folds, labels, archive_path):
     """Bind the release topology, verified split, and waveform clock per episode."""
     scenarios = scenarios.loc[:, list(SCENARIO_COLUMNS)].copy()
     require_episode_ids(scenarios, "Scenario CSV")
@@ -96,6 +136,7 @@ def audit_episodes(scenarios, folds, labels):
     if (own_line & ~in_service).any():
         raise ValueError("Release marks an own-line fault on an out-of-service circuit")
     event_times = table[["t_evnt_start", "t_evnt_end"]].to_numpy(dtype=float)
+    table["t_evnt_start"], table["t_evnt_end"] = event_times.T
     if not np.isfinite(event_times).all() or (event_times[:, 0] >= event_times[:, 1]).any():
         raise ValueError("Release fault inception and clearing times must form finite intervals")
 
@@ -110,14 +151,11 @@ def audit_episodes(scenarios, folds, labels):
     times = labels.window_start_time.to_numpy(dtype=float).reshape(-1, WINDOWS)
     ticks = (times - times[:, :1]) * RATE
     grid = np.arange(WINDOWS) * STRIDE
-    inception = np.ceil((event_times[:, 0] - times[:, 0]) * RATE)
-    if (not np.isfinite(ticks).all() or not np.all(np.abs(ticks - grid) <= 0.1)
-            or not np.isin(inception, (ONSET - 1, ONSET)).all()):
+    if not np.isfinite(ticks).all() or not np.all(np.abs(ticks - grid) <= 0.1):
         raise ValueError("Partition timestamps or fault inception disagree with the replay sample clock")
 
-    table["time_origin_s"] = times[:, 0]
-    table["onset_sample"] = inception.astype(int)
-    table["last_decision_s"] = times[:, 0] + LAST / RATE
+    recorded = read_recorded_clocks(archive_path, table.sample_id, times, event_times[:, 0])
+    table["time_origin_s"], table["onset_sample"], table["last_decision_s"] = zip(*recorded, strict=True)
     table["split"] = np.where(table.fold.eq(1), "evaluation", "train")
     table["scenario"] = np.where(own_line, "required_trip", "external_fault")
     table["exclusion_reason"] = np.select(
@@ -165,13 +203,13 @@ def calibrate(table, relay):
     return pickup, scales.tolist()
 
 
-def prepare(partition, scenario_path, out, *, fold_path=FOLD_FILE, reference=REFERENCE_SHA256):
+def prepare(partition, scenario_path, archive_path, out, *, fold_path=FOLD_FILE, reference=REFERENCE_SHA256):
     if out.exists() or out.is_symlink():
         raise ValueError(f"Choose a new preparation directory: {out}")
     files = sidecars_for(partition)
-    sources = {"scenarios": scenario_path, "folds": fold_path, **files}
+    sources = {"archive": archive_path, "scenarios": scenario_path, "folds": fold_path, **files}
     digests = {name: file_sha256(path) for name, path in sources.items()}
-    for key in ("scenarios", "folds", "x"):
+    for key in ("archive", "scenarios", "folds", "x"):
         if digests[key] != reference[key]:
             raise ValueError(f"PROTECT-90 reference checksum differs for {key}")
     problems = validate_window_set(partition)
@@ -183,8 +221,8 @@ def prepare(partition, scenario_path, out, *, fold_path=FOLD_FILE, reference=REF
     digests["ordered_labels"] = ordered_label_digest(labels)
     if digests["ordered_labels"] != reference["ordered_labels"]:
         raise ValueError("PROTECT-90 reference checksum differs for ordered labels")
-    scenarios = pd.read_csv(scenario_path, dtype={"line_1_2_b_on": str}, float_precision="round_trip")
-    table = audit_episodes(scenarios, pd.read_csv(fold_path), labels)
+    scenarios = pd.read_csv(scenario_path, dtype={"line_1_2_b_on": str, "t_evnt_start": str, "t_evnt_end": str})
+    table = audit_episodes(scenarios, pd.read_csv(fold_path), labels, archive_path)
     if windows.x.shape != (len(table) * WINDOWS, LENGTH, 48):
         raise ValueError("Unexpected PROTECT-90 reference partition dimensions")
     pickup, scales = calibrate(table, relay)
@@ -212,7 +250,7 @@ def prepare(partition, scenario_path, out, *, fold_path=FOLD_FILE, reference=REF
         "dataset_doi": DOI, "framework_revision": FRAMEWORK_REVISION,
         "reference_gridwaveforms_revision": GRIDWAVEFORMS_REVISION,
         "input_sha256": digests, "relay": RELAY, "channels": relay.channels,
-        "clock": "6.4 kHz recorded grid, episode starts at the first stored window",
+        "clock": "original time_s, indexed from the first stored window",
         "onset_samples": sorted(table.onset_sample.unique().tolist()), "last_decision_sample": LAST,
         "pickup_a": pickup, "noise_channel_scales": scales,
         "counts": {split: counts[split].to_dict() for split in counts.index.levels[0]},
@@ -233,11 +271,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--partition", type=Path, required=True)
     parser.add_argument("--scenarios", type=Path, required=True)
+    parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
-        prepare(args.partition, args.scenarios, args.out)
-    except (OSError, KeyError, ValueError) as exc:
+        prepare(args.partition, args.scenarios, args.archive, args.out)
+    except (OSError, KeyError, ValueError, BadZipFile) as exc:
         parser.exit(1, f"PROTECT-90 preparation failed: {exc}\n")
     print(args.out / "plan.json")
 

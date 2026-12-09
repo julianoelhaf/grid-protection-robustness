@@ -3,8 +3,10 @@
 import importlib.util
 import json
 from pathlib import Path
+import pickle
 import subprocess
 import sys
+from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
@@ -37,10 +39,14 @@ def partition(tmp_path):
     scenarios = []
     labels = []
     windows = []
+    recordings = {}
     for sample_id in range(8):
         kind = sample_id % 4
         fault = "Line_1_2_b" if kind in (0, 3) else "Line_2_3_a"
         start_tick = 640 + sample_id * 32
+        recordings[sample_id] = pd.DataFrame({
+            "time_s": (start_tick + np.arange(recipe.LAST + 1)) / recipe.RATE,
+        })
         scenarios.append({
             "sample_id": sample_id,
             "fault_target": fault,
@@ -86,12 +92,29 @@ def partition(tmp_path):
     # Preserve the exact CSV clearing timestamp of the endpoint case.
     scenarios.to_csv(scenario_path, index=False, float_format="%.17g")
     folds.to_csv(fold_path, index=False)
-    return raw, scenario_path, fold_path, scenarios, folds, labels
+    archive = tmp_path / "release.zip"
+    with ZipFile(archive, "w") as archive_file:
+        for sample_id, recording in recordings.items():
+            archive_file.writestr(f"{sample_id}_sample_hv_double_line_90kv.pkl", pickle.dumps(recording))
+    return raw, scenario_path, fold_path, scenarios, folds, labels, archive
+
+
+def test_episode_1710_uses_actual_recorded_sample_after_onset():
+    # Episode 1710 starts at source tick 1871. The released clock is rounded
+    # to microseconds and these are its neighboring onset timestamps.
+    time = np.round((1871 + np.arange(recipe.LAST + 1)) / recipe.RATE, 6)
+    time[511:513] = [0.372187, 0.372344]
+    window_starts = time[::recipe.STRIDE][:recipe.WINDOWS].astype(np.float32)
+    event = 0.372187661300647
+    assert np.ceil((event - float(window_starts[0])) * recipe.RATE) == 511
+    _, onset, _ = recipe.recorded_clock(time, window_starts, event, 1710)
+    assert onset == 512
+    assert onset - 16 == 496
 
 
 def test_audit_labels_and_sample_clock(partition):
-    _, _, _, scenarios, folds, labels = partition
-    audit = recipe.audit_episodes(scenarios, folds, labels)
+    _, _, _, scenarios, folds, labels, archive = partition
+    audit = recipe.audit_episodes(scenarios, folds, labels, archive)
     assert audit.eligible.tolist() == [True, True, False, False] * 2
     assert audit.exclusion_reason.tolist() == ["", "", "out_of_service", "cleared_by_last_decision"] * 2
     assert audit.scenario.tolist() == ["required_trip", "external_fault", "external_fault", "required_trip"] * 2
@@ -112,7 +135,7 @@ def test_audit_labels_and_sample_clock(partition):
     ("onset", "replay sample clock"),
 ])
 def test_rejects_noncanonical_episode_data(partition, damage, error):
-    _, _, _, scenarios, folds, labels = partition
+    _, _, _, scenarios, folds, labels, archive = partition
     if damage == "duplicate":
         scenarios.loc[1, "sample_id"] = 0
     elif damage == "missing":
@@ -134,13 +157,13 @@ def test_rejects_noncanonical_episode_data(partition, damage, error):
     elif damage == "onset":
         scenarios.loc[0, "t_evnt_start"] += 1 / recipe.RATE
     with pytest.raises(ValueError, match=error):
-        recipe.audit_episodes(scenarios, folds, labels)
+        recipe.audit_episodes(scenarios, folds, labels, archive)
 
 
 def prepare(partition, out):
-    raw, csv, folds, _, _, labels = partition
-    recipe.prepare(raw, csv, out, fold_path=folds, reference={
-        "scenarios": file_sha256(csv), "folds": file_sha256(folds),
+    raw, csv, folds, _, _, labels, archive = partition
+    recipe.prepare(raw, csv, archive, out, fold_path=folds, reference={
+        "archive": file_sha256(archive), "scenarios": file_sha256(csv), "folds": file_sha256(folds),
         "x": file_sha256(raw), "ordered_labels": recipe.ordered_label_digest(labels),
     })
 
@@ -155,7 +178,7 @@ def replay(prepared, report):
 
 
 def test_installed_replay_pairs_inputs_and_freezes_calibration(partition, tmp_path):
-    raw, _, _, _, _, labels = partition
+    raw, _, _, _, _, labels, _ = partition
     prepared, first, repeat = (tmp_path / name for name in ("prepared", "first", "repeat"))
     prepare(partition, prepared)
     baseline = replay(prepared, first)
