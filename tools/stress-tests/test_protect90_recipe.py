@@ -122,6 +122,15 @@ def test_audit_labels_and_sample_clock(partition):
     assert audit.time_origin_s.iloc[0] == 0.1
 
 
+def test_audit_uses_allowed_neighboring_recorded_sample(partition):
+    _, _, _, scenarios, folds, labels, archive = partition
+    before = recipe.audit_episodes(scenarios, folds, labels, archive)
+    scenarios.loc[0, "t_evnt_start"] += 1 / recipe.RATE
+    after = recipe.audit_episodes(scenarios, folds, labels, archive)
+    assert before.onset_sample.iloc[0] == recipe.ONSET
+    assert after.onset_sample.iloc[0] == recipe.ONSET + 1
+
+
 @pytest.mark.parametrize(("damage", "error"), [
     ("duplicate", "unique integer sample IDs"),
     ("missing", "one valid assignment"),
@@ -155,7 +164,7 @@ def test_rejects_noncanonical_episode_data(partition, damage, error):
     elif damage == "clock":
         labels.loc[1, "window_start_time"] += 1 / recipe.RATE
     elif damage == "onset":
-        scenarios.loc[0, "t_evnt_start"] += 1 / recipe.RATE
+        scenarios.loc[0, "t_evnt_start"] += 2 / recipe.RATE
     with pytest.raises(ValueError, match=error):
         recipe.audit_episodes(scenarios, folds, labels, archive)
 
