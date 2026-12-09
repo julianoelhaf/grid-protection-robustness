@@ -8,7 +8,7 @@ import numpy as np
 CONDITIONS = ("clean", "l1_current_dropout", "measurement_gap", "additive_noise")
 
 
-def stressed_signals(signal, sample_id, plan):
+def stressed_signals(signal, sample_id, plan, *, gap_start_sample=None):
     yield "clean", signal
 
     dropout = signal.copy()
@@ -17,7 +17,8 @@ def stressed_signals(signal, sample_id, plan):
     yield "l1_current_dropout", dropout
 
     gap = signal.copy()
-    start = plan.gap_start_sample - plan.observation_start_sample
+    gap_start = plan.gap_start_sample if gap_start_sample is None else gap_start_sample
+    start = gap_start - plan.observation_start_sample
     gap[start:start + plan.gap_samples] = 0
     gap.setflags(write=False)
     yield "measurement_gap", gap

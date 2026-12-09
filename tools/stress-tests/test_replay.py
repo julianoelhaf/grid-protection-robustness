@@ -181,6 +181,7 @@ def test_changing_evaluation_waveforms_does_not_change_fitted_parameters(demo, t
     ("relay", "Unknown cubicle"),
     ("deadline", "does not reach the deadline"),
     ("sample_rate", "sampling frequencies differ"),
+    ("episode_gap", "measurement gap extends beyond the observation"),
     ("schedule", "ambiguous or incomplete window schedule"),
     ("overlap", "Conflicting overlapping samples"),
 ])
@@ -197,6 +198,8 @@ def test_invalid_inputs_cannot_publish_a_report(demo, tmp_path, issue, message):
         plan["deadline_samples"] = 2000
     elif issue == "sample_rate":
         plan["sampling_frequency_hz"] = 3200
+    elif issue == "episode_gap":
+        plan["episodes"][0]["gap_start_sample"] = plan["observation"]["end_sample"]
     elif issue == "schedule":
         path = copy / "y_demo.parquet"
         labels = pd.read_parquet(path)
