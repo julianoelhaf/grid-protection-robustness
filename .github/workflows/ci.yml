@@ -8,6 +8,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify archived numerical results
+        run: python -B tools/verify_archived_results.py
       - run: |
           bash tools/build-antlr-wheel.sh wheelhouse
           python -m pip download --find-links wheelhouse --require-hashes --only-binary=:all: -r requirements.lock -d wheelhouse
