@@ -37,6 +37,8 @@ grid-protection-robustness "$STUDY" smoke --data /path/to/protect90 --run "/path
 ```
 
 Use the guide for full runs on Slurm or to verify the evidence without retraining.
+
+[Tracing the EUSIPCO and DPSP results - code, results and verification](PROTECT90_EXPERIMENTS.md)
 The [GridWaveforms comparison guide](docs/reproduce.md#compare-the-gridwaveforms-slicing-backend)
 shows how to install the pinned GridWaveforms backend for new runs and verify it against
 the published benchmark inputs.
