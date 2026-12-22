@@ -142,10 +142,16 @@ def test_smoke_stage_end_to_end(bound_run, caches, labels_csv, tmp_path):
         run.verify(bound_run, "smoke")
 
 
-def test_rf_detection_equals_the_eusipco_fit(tmp_path, caches, bound_run):
+def test_rf_detection_equals_the_eusipco_fit(tmp_path, caches, bound_run, monkeypatch):
     """The unified random forest reproduces run_matrix.fit_case fold by fold."""
     pytest.importorskip("mlflow")
+    from sklearn.ensemble import RandomForestClassifier
+
     from grid_protection_robustness.run_matrix import fit_case
+    from grid_protection_robustness.unified import models
+
+    # fit_case always builds the published forest; a smoke run would use fewer trees.
+    monkeypatch.setattr(models, "SMOKE_TREES", RandomForestClassifier().n_estimators)
 
     matrix = pd.read_csv(REPO / "src/grid_protection_robustness/protocol/matrix.csv",
                          dtype={"value": str})
