@@ -27,6 +27,7 @@ We test how well machine learning detects, identifies, classifies, and locates f
 | --- | --- | --- |
 | **EUSIPCO 2025** | Random forests for fault detection and faulted-line identification. | [Guide](benchmarks/eusipco/README.md) · [Results](benchmarks/eusipco/matrix_summary.csv) |
 | **DPSP Global 2026** | Neural networks for fault classification and localization. | [Guide](benchmarks/dpsp/README.md) · [Results](src/grid_protection_robustness/dpsp_protocol/reference_scores.csv) · [IEEE Xplore](https://ieeexplore.ieee.org/document/11775371) |
+| **Unified (in development)** | Both models on all four tasks under one protocol; no results yet. | [Guide](benchmarks/unified/README.md) · [Protocol](benchmarks/unified/protocol.md) |
 
 **To run a benchmark**, follow its guide to install the wheel in the study's locked Linux environment. Download the labels CSV and waveform ZIP from [Zenodo](https://doi.org/10.5281/zenodo.21109169) into the same directory. On a compute node, run a smoke test before starting the full benchmark.
 
@@ -36,6 +37,9 @@ grid-protection-robustness "$STUDY" smoke --data /path/to/protect90 --run "/path
 ```
 
 Use the guide for full runs on Slurm or to verify the evidence without retraining.
+
+[Tracing the EUSIPCO and DPSP results - code, results and verification](PROTECT90_EXPERIMENTS.md)
+
 The [GridWaveforms comparison guide](docs/reproduce.md#compare-the-gridwaveforms-slicing-backend)
 shows how to install the pinned GridWaveforms backend for new runs and verify it against
 the published benchmark inputs.

@@ -28,7 +28,7 @@ grid-protection-stress = "grid_protection_stress.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-grid_protection_robustness = ["protocol/*.csv", "protocol/*.json", "dpsp_protocol/*"]
+grid_protection_robustness = ["protocol/*.csv", "protocol/*.json", "dpsp_protocol/*", "unified/*.json"]
 "sparse_fault_detect.config" = ["*.yaml", "*/*.yaml"]
 
 "fcl_robustness.hydra_config" = ["*.yaml", "*/*.yaml"]
