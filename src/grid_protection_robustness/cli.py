@@ -9,6 +9,9 @@ def main():
     if sys.argv[1:2] == ["dpsp"]:
         from .dpsp import main as dpsp_main
         return dpsp_main(sys.argv[2:])
+    if sys.argv[1:2] == ["unified"]:
+        from .unified.cli import main as unified_main
+        return unified_main(sys.argv[2:])
     parser = argparse.ArgumentParser(prog="grid-protection-robustness")
     parser.add_argument("study", choices=("eusipco", "dpsp"))
     sub = parser.add_subparsers(dest="command", required=True)
